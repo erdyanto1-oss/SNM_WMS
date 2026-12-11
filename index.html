@@ -256,7 +256,8 @@
                                     <th class="px-5 py-3.5">SKU</th>
                                     <th class="px-5 py-3.5">Nama Produk</th>
                                     <th class="px-5 py-3.5">Brand Penjual</th>
-                                    <th class="px-5 py-3.5 text-center">Total All Stock</th>
+                                    <th class="px-5 py-3.5">Rincian Stok (Rak / Pack / Transit Real)</th>
+                                    <th class="px-5 py-3.5 text-center">Total Fisik</th>
                                     <th class="px-5 py-3.5 text-center admin-only">Aksi</th>
                                 </tr>
                             </thead>
@@ -336,7 +337,7 @@
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-3">
                     <div>
                         <h2 class="text-base sm:text-lg font-bold text-gray-800">Manajemen Stock Packingan</h2>
-                        <span class="text-xs bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full font-medium inline-block mt-1"><i class="fas fa-sync-alt mr-1"></i> Alokasi otomatis dari Rak Gudang &amp; sinkron dengan Penjualan Keluar</span>
+                        <span class="text-xs bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full font-medium inline-block mt-1"><i class="fas fa-exchange-alt mr-1"></i> Stok tersedia diambil dari Lokasi Transit &amp; tetap saat Penjualan Keluar</span>
                     </div>
                     <div class="w-full sm:w-64">
                         <label class="block text-xs font-semibold text-gray-600 mb-1">Brand Pencatatan Packingan:</label>
@@ -355,7 +356,7 @@
                             <thead class="text-xs text-gray-700 uppercase bg-gray-50 sticky top-0 z-10 border-b">
                                 <tr>
                                     <th class="px-5 py-3.5">Produk</th>
-                                    <th class="px-4 py-3.5 text-center w-28">Stok di Rak</th>
+                                    <th class="px-4 py-3.5 text-center w-36">Stok Transit Tersedia</th>
                                     <th class="px-4 py-3.5 text-center w-32">Qty Single</th>
                                     <th class="px-4 py-3.5 text-center w-32">Qty Bundle</th>
                                     <th class="px-4 py-3.5 text-center w-32">Total Packing</th>
@@ -740,7 +741,7 @@
             products: [],
             brands: [],
             locations: [
-                {id: 'loc_packingan', code: 'SYS-PCK', name: 'Packingan', desc: 'Lokasi update otomatis gabungan stock packingan', isSystem: true},
+                {id: 'loc_transit', code: 'SYS-TRS', name: 'Transit', desc: 'Gudang sementara hasil picking untuk stok packingan & prioritas penjualan keluar', isSystem: true},
                 {id: 'loc_retur', code: 'SYS-RTR', name: 'Retur', desc: 'Lokasi penempatan barang retur', isSystem: true}
             ],
             transactions: [],
@@ -763,11 +764,27 @@
                 }
             });
 
-            if (!targetData.locations.find(l => l.id === 'loc_packingan')) {
-                targetData.locations.push({id: 'loc_packingan', code: 'SYS-PCK', name: 'Packingan', desc: 'Lokasi update otomatis gabungan stock packingan', isSystem: true});
+            // Hapus lokasi sistem lama loc_packingan dari daftar lokasi rak agar tidak membingungkan,
+            // namun transaksi lamanya tetap dihitung otomatis ke dalam area Transit.
+            targetData.locations = targetData.locations.filter(l => l.id !== 'loc_packingan');
+
+            if (!targetData.locations.find(l => l.id === 'loc_transit')) {
+                targetData.locations.unshift({
+                    id: 'loc_transit',
+                    code: 'SYS-TRS',
+                    name: 'Transit',
+                    desc: 'Gudang sementara hasil picking untuk stok packingan & prioritas penjualan keluar',
+                    isSystem: true
+                });
             }
             if (!targetData.locations.find(l => l.id === 'loc_retur')) {
-                targetData.locations.push({id: 'loc_retur', code: 'SYS-RTR', name: 'Retur', desc: 'Lokasi penempatan barang retur', isSystem: true});
+                targetData.locations.push({
+                    id: 'loc_retur',
+                    code: 'SYS-RTR',
+                    name: 'Retur',
+                    desc: 'Lokasi penempatan barang retur',
+                    isSystem: true
+                });
             }
             if (!targetData.users || targetData.users.length === 0) {
                 targetData.users = [{id: 'admin_sys', username: 'admin', password: 'admin123', role: 'admin'}];
@@ -782,7 +799,7 @@
                     const parsed = JSON.parse(savedData);
                     ensureSystemLocations(parsed);
                     data = parsed;
-                    reconcileAllBrandPackingan();
+                    recalculateProductPackinganTotals();
                 } catch (e) {
                     console.error('LocalStorage parse error:', e);
                 }
@@ -863,7 +880,7 @@
                     
                     ensureSystemLocations(result.data);
                     data = result.data; 
-                    reconcileAllBrandPackingan();
+                    recalculateProductPackinganTotals();
                     localStorage.setItem('wms_data', JSON.stringify(data)); 
                     
                     showSyncIndicator('success_pull');
@@ -903,7 +920,7 @@
             }
         }
 
-        // --- 4. CORE LOGIC (CALCULATIONS & PACKINGAN SYNC) ---
+        // --- 4. CORE LOGIC (CALCULATIONS & TRANSIT / PACKINGAN BREAKDOWN) ---
         function getBrandLabel(brandId) {
             if (!brandId || brandId === 'unassigned') return 'Tanpa Brand';
             const b = data.brands.find(x => x.id === brandId);
@@ -934,13 +951,13 @@
             return getAvailableStock(productId, null, brandId);
         }
 
-        // Daftar lokasi rak gudang (tidak termasuk sistem Packingan & Retur)
+        // Daftar lokasi rak gudang (tidak termasuk sistem Transit & Retur)
         function getRackLocations() {
-            return data.locations.filter(l => l.id !== 'loc_packingan' && l.id !== 'loc_retur');
+            return data.locations.filter(l => l.id !== 'loc_transit' && l.id !== 'loc_packingan' && l.id !== 'loc_retur');
         }
 
         // Total stok produk & brand tertentu yang tersimpan di seluruh Rak Gudang
-        function getRackStock(productId, brandId) {
+        function getRackStock(productId, brandId = null) {
             let total = 0;
             getRackLocations().forEach(loc => {
                 const s = getAvailableStock(productId, loc.id, brandId);
@@ -949,97 +966,73 @@
             return total;
         }
 
-        // Menyelaraskan rincian Single & Bundle brandPackingan dengan stok riil di lokasi Packingan
-        function syncBrandPackinganState(productId, brandId, deltaDeducted = 0) {
-            if (!productId || !brandId || brandId === 'unassigned') return;
-            const p = data.products.find(x => x.id === productId);
-            if (!p) return;
-
-            if (!p.brandPackingan || typeof p.brandPackingan !== 'object') {
-                p.brandPackingan = {};
-            }
-
-            const realPackStock = Math.max(0, getAvailableStock(productId, 'loc_packingan', brandId));
-            const prev = p.brandPackingan[brandId] || { single: 0, bundle: 0, total: 0 };
-            let curSingle = parseInt(prev.single) || 0;
-            let curBundle = parseInt(prev.bundle) || 0;
-
-            if (realPackStock === 0) {
-                curSingle = 0;
-                curBundle = 0;
-            } else if (deltaDeducted > 0) {
-                if (curSingle + curBundle === 0) {
-                    curSingle = realPackStock;
-                    curBundle = 0;
-                } else {
-                    let rem = deltaDeducted;
-                    const takeS = Math.min(curSingle, rem);
-                    curSingle -= takeS;
-                    rem -= takeS;
-                    const takeB = Math.min(curBundle, rem);
-                    curBundle -= takeB;
-
-                    const sumNow = curSingle + curBundle;
-                    if (sumNow !== realPackStock) {
-                        if (realPackStock > sumNow) {
-                            curSingle += (realPackStock - sumNow);
-                        } else {
-                            let over = sumNow - realPackStock;
-                            const trimS = Math.min(curSingle, over);
-                            curSingle -= trimS;
-                            over -= trimS;
-                            curBundle = Math.max(0, curBundle - over);
-                        }
-                    }
-                }
-            } else {
-                const sumNow = curSingle + curBundle;
-                if (sumNow !== realPackStock) {
-                    if (sumNow === 0) {
-                        curSingle = realPackStock;
-                        curBundle = 0;
-                    } else if (realPackStock > sumNow) {
-                        curSingle += (realPackStock - sumNow);
-                    } else {
-                        let over = sumNow - realPackStock;
-                        const trimS = Math.min(curSingle, over);
-                        curSingle -= trimS;
-                        over -= trimS;
-                        curBundle = Math.max(0, curBundle - over);
-                    }
-                }
-            }
-
-            p.brandPackingan[brandId] = {
-                single: curSingle,
-                bundle: curBundle,
-                total: curSingle + curBundle
-            };
-
-            let aggSingle = 0;
-            let aggBundle = 0;
-            Object.values(p.brandPackingan).forEach(bp => {
-                aggSingle += parseInt(bp.single) || 0;
-                aggBundle += parseInt(bp.bundle) || 0;
-            });
-            p.single = aggSingle;
-            p.bundle = aggBundle;
-            p.total = aggSingle + aggBundle;
+        // Stok fisik bruto di area Transit (termasuk migrasi sisa transaksi lama loc_packingan jika ada)
+        function getTransitGrossStock(productId, brandId = null) {
+            const trs = getAvailableStock(productId, 'loc_transit', brandId);
+            const legacyPck = getAvailableStock(productId, 'loc_packingan', brandId);
+            return trs + legacyPck;
         }
 
-        function reconcileAllBrandPackingan() {
-            const brandIds = data.brands.map(b => b.id);
+        // Rincian catatan Packingan (Single, Bundle, Total) - tidak berubah otomatis saat transaksi keluar
+        function getPackinganBreakdown(productId, brandId = null) {
+            const p = data.products.find(x => x.id === productId);
+            if (!p || !p.brandPackingan || typeof p.brandPackingan !== 'object') {
+                return { single: 0, bundle: 0, total: 0 };
+            }
+            if (brandId && brandId !== 'unassigned') {
+                const bp = p.brandPackingan[brandId];
+                const s = bp ? (parseInt(bp.single) || 0) : 0;
+                const b = bp ? (parseInt(bp.bundle) || 0) : 0;
+                return { single: s, bundle: b, total: s + b };
+            }
+            let aggS = 0;
+            let aggB = 0;
+            Object.values(p.brandPackingan).forEach(bp => {
+                aggS += parseInt(bp.single) || 0;
+                aggB += parseInt(bp.bundle) || 0;
+            });
+            return { single: aggS, bundle: aggB, total: aggS + aggB };
+        }
+
+        // Hitung ulang agregat single/bundle/total di object product dari brandPackingan
+        function recalculateProductPackinganTotals() {
             data.products.forEach(p => {
                 if (!p.brandPackingan || typeof p.brandPackingan !== 'object') {
                     p.brandPackingan = {};
                 }
-                brandIds.forEach(bid => {
-                    const realPackStock = Math.max(0, getAvailableStock(p.id, 'loc_packingan', bid));
-                    if (realPackStock > 0 || p.brandPackingan[bid]) {
-                        syncBrandPackinganState(p.id, bid, 0);
-                    }
+                let aggS = 0;
+                let aggB = 0;
+                Object.values(p.brandPackingan).forEach(bp => {
+                    aggS += parseInt(bp.single) || 0;
+                    aggB += parseInt(bp.bundle) || 0;
                 });
+                p.single = aggS;
+                p.bundle = aggB;
+                p.total = aggS + aggB;
             });
+        }
+
+        // Ringkasan lengkap stok real: Rak, Packingan, Transit Real (setelah dikurangi Packingan), Retur, dan Total Fisik
+        function getDetailedStockSummary(productId, brandId = null) {
+            const rack = getRackStock(productId, brandId);
+            const transitGross = getTransitGrossStock(productId, brandId);
+            const pack = getPackinganBreakdown(productId, brandId);
+            const transitRealDiff = transitGross - pack.total;
+            const transitRealDisplay = Math.max(0, transitRealDiff);
+            const retur = Math.max(0, getAvailableStock(productId, 'loc_retur', brandId));
+            const totalPhysical = getTotalStock(productId, brandId);
+
+            return {
+                rack,
+                transitGross,
+                packSingle: pack.single,
+                packBundle: pack.bundle,
+                packTotal: pack.total,
+                transitRealDiff,
+                transitRealDisplay,
+                retur,
+                totalPhysical
+            };
         }
 
         // --- 5. AUTH & NAVIGATION ---
@@ -1284,17 +1277,22 @@
             const filtered = data.products.filter(p => p.name.toLowerCase().includes(term) || p.sku.toLowerCase().includes(term));
 
             if (filtered.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="5" class="px-5 py-8 text-center text-gray-400 italic">Tidak ada produk ditemukan. Klik "Tambah Produk" untuk memulai.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="6" class="px-5 py-8 text-center text-gray-400 italic">Tidak ada produk ditemukan. Klik "Tambah Produk" untuk memulai.</td></tr>`;
                 return;
             }
 
             filtered.forEach(p => {
-                const totalStok = getTotalStock(p.id);
+                const summary = getDetailedStockSummary(p.id, null);
 
                 const brandIds = new Set();
                 data.transactions.forEach(t => {
                     if (t.productId === p.id && t.brandId) brandIds.add(t.brandId);
                 });
+                if (p.brandPackingan) {
+                    Object.keys(p.brandPackingan).forEach(bid => {
+                        if ((p.brandPackingan[bid]?.total || 0) > 0) brandIds.add(bid);
+                    });
+                }
 
                 let brandBadgesHtml = '';
                 if (brandIds.size === 0) {
@@ -1306,6 +1304,19 @@
                     }).join('') + `</div>`;
                 }
 
+                const transitBadge = summary.transitRealDiff < 0
+                    ? `<span class="inline-flex items-center px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 font-semibold" title="Transit Gross: ${summary.transitGross} - Packingan: ${summary.packTotal} = ${summary.transitRealDiff}">Transit Real: 0 <span class="text-[10px] ml-1 text-red-600">(${summary.transitRealDiff})</span></span>`
+                    : `<span class="inline-flex items-center px-2 py-0.5 rounded bg-cyan-50 text-cyan-800 border border-cyan-100 font-semibold" title="Stok Transit (${summary.transitGross}) - Packingan (${summary.packTotal})">Transit Real: ${summary.transitRealDisplay}</span>`;
+
+                const breakdownHtml = `
+                    <div class="flex flex-wrap gap-1.5 text-[11px]">
+                        <span class="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">Rak: ${summary.rack}</span>
+                        <span class="inline-flex items-center px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-100 font-semibold" title="Single: ${summary.packSingle} | Bundle: ${summary.packBundle}">Packingan: ${summary.packTotal} (${summary.packSingle}S / ${summary.packBundle}B)</span>
+                        ${transitBadge}
+                        ${summary.retur > 0 ? `<span class="inline-flex items-center px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-100 font-semibold">Retur: ${summary.retur}</span>` : ''}
+                    </div>
+                `;
+
                 const tr = document.createElement('tr');
                 tr.className = 'border-b border-gray-100 hover:bg-gray-50 transition';
                 let actBtn = currentUser.role === 'admin' ? 
@@ -1316,9 +1327,10 @@
                     <td class="px-5 py-3.5 font-mono text-xs font-semibold text-gray-900">${p.sku}</td>
                     <td class="px-5 py-3.5 font-medium text-gray-800">${p.name}</td>
                     <td class="px-5 py-3.5">${brandBadgesHtml}</td>
+                    <td class="px-5 py-3.5">${breakdownHtml}</td>
                     <td class="px-5 py-3.5 text-center">
-                        <span onclick="showProductStockDetail('${p.id}')" title="Klik untuk lihat detail rincian brand & lokasi" class="inline-flex items-center justify-center bg-blue-100 text-blue-800 px-4 py-1.5 rounded-full font-bold cursor-pointer hover:bg-blue-200 hover:shadow-sm transition group">
-                            ${totalStok} <i class="fas fa-search-location ml-2 text-blue-400 group-hover:text-blue-600"></i>
+                        <span onclick="showProductStockDetail('${p.id}')" title="Klik untuk lihat detail lengkap Rak, Packingan & Lokasi Transit" class="inline-flex items-center justify-center bg-blue-100 text-blue-800 px-4 py-1.5 rounded-full font-bold cursor-pointer hover:bg-blue-200 hover:shadow-sm transition group">
+                            ${summary.totalPhysical} <i class="fas fa-search-location ml-2 text-blue-400 group-hover:text-blue-600"></i>
                         </span>
                     </td>
                     <td class="px-5 py-3.5 text-center admin-only ${currentUser.role === 'admin' ? '' : 'hidden'}">${actBtn}</td>
@@ -1336,19 +1348,38 @@
 
             const listDiv = document.getElementById('stockDetailLocations');
             listDiv.innerHTML = '';
-            
-            let hasStock = false;
-            let checkTotalStok = 0;
 
+            const overall = getDetailedStockSummary(prod.id, null);
+
+            // Ringkasan Otomatis Lengkap (Rak, Packingan, Lokasi Transit Real)
+            listDiv.innerHTML += `
+                <div class="grid grid-cols-3 gap-2.5 mb-4">
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">
+                        <span class="block text-[10px] uppercase font-bold text-slate-500">Stok Rak</span>
+                        <span class="text-lg font-extrabold text-slate-800">${overall.rack}</span>
+                    </div>
+                    <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-center">
+                        <span class="block text-[10px] uppercase font-bold text-emerald-700">Packingan</span>
+                        <span class="text-lg font-extrabold text-emerald-700">${overall.packTotal}</span>
+                        <span class="block text-[10px] text-emerald-600">${overall.packSingle} Single • ${overall.packBundle} Bundle</span>
+                    </div>
+                    <div class="bg-cyan-50 border border-cyan-200 rounded-xl p-3 text-center">
+                        <span class="block text-[10px] uppercase font-bold text-cyan-700">Transit (Real)</span>
+                        <span class="text-lg font-extrabold text-cyan-800">${overall.transitRealDisplay}</span>
+                        <span class="block text-[10px] text-cyan-700">Bruto: ${overall.transitGross} − Pack: ${overall.packTotal}${overall.transitRealDiff < 0 ? ` (Selisih ${overall.transitRealDiff})` : ''}</span>
+                    </div>
+                </div>
+            `;
+            
+            let hasDetail = false;
             const brandKeys = [...data.brands.map(b => b.id), 'unassigned'];
 
-            data.locations.forEach(loc => {
+            // 1. Rincian per Lokasi Rak & Retur
+            data.locations.filter(l => l.id !== 'loc_transit').forEach(loc => {
                 brandKeys.forEach(bKey => {
                     const stock = getAvailableStock(prod.id, loc.id, bKey);
                     if (stock > 0) {
-                        hasStock = true;
-                        checkTotalStok += stock;
-                        
+                        hasDetail = true;
                         const sysBadge = loc.isSystem ? `<span class="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded uppercase ml-2 border border-amber-200 font-bold">System</span>` : '';
                         const brandName = getBrandLabel(bKey);
                         
@@ -1370,11 +1401,44 @@
                 });
             });
 
-            if (!hasStock) {
-                listDiv.innerHTML = `<div class="text-center p-6 text-gray-400 italic bg-gray-50 rounded-xl border border-dashed">Stok kosong di semua lokasi & brand.</div>`;
+            // 2. Rincian Area Transit & Packingan per Brand
+            brandKeys.forEach(bKey => {
+                const bSum = getDetailedStockSummary(prod.id, bKey);
+                if (bSum.transitGross > 0 || bSum.packTotal > 0) {
+                    hasDetail = true;
+                    const brandName = getBrandLabel(bKey);
+                    listDiv.innerHTML += `
+                        <div class="bg-cyan-50/40 p-3 rounded-xl border border-cyan-200 shadow-sm space-y-2">
+                            <div class="flex justify-between items-center">
+                                <div class="flex items-center flex-wrap gap-1.5">
+                                    <span class="bg-indigo-100 text-indigo-800 text-xs font-bold px-2 py-0.5 rounded-md"><i class="fas fa-tag mr-1"></i>${brandName}</span>
+                                    <span class="font-bold text-cyan-900 text-sm">Area Transit &amp; Packingan</span>
+                                    <span class="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded uppercase border border-amber-200 font-bold">System</span>
+                                </div>
+                                <span class="bg-cyan-100 text-cyan-900 text-sm font-extrabold px-3 py-1 rounded-lg">
+                                    Fisik Area: ${bSum.transitGross}
+                                </span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-cyan-100">
+                                <div class="bg-white px-2.5 py-1.5 rounded-lg border border-emerald-100 flex justify-between">
+                                    <span class="text-gray-600">Packingan (${bSum.packSingle}S + ${bSum.packBundle}B):</span>
+                                    <strong class="text-emerald-700">${bSum.packTotal}</strong>
+                                </div>
+                                <div class="bg-white px-2.5 py-1.5 rounded-lg border border-cyan-100 flex justify-between">
+                                    <span class="text-gray-600">Transit Real (Sisa):</span>
+                                    <strong class="${bSum.transitRealDiff < 0 ? 'text-red-600' : 'text-cyan-800'}">${bSum.transitRealDisplay}${bSum.transitRealDiff < 0 ? ` (${bSum.transitRealDiff})` : ''}</strong>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+            });
+
+            if (!hasDetail) {
+                listDiv.innerHTML += `<div class="text-center p-6 text-gray-400 italic bg-gray-50 rounded-xl border border-dashed">Stok kosong di semua lokasi & brand.</div>`;
             }
 
-            document.getElementById('stockDetailTotal').textContent = checkTotalStok;
+            document.getElementById('stockDetailTotal').textContent = overall.totalPhysical;
             openModal('productStockDetailModal');
         }
 
@@ -1513,9 +1577,16 @@
 
             data.products.forEach(p => {
                 brandKeys.forEach(bKey => {
-                    const stock = getAvailableStock(p.id, loc.id, bKey);
+                    const stock = loc.id === 'loc_transit'
+                        ? getTransitGrossStock(p.id, bKey)
+                        : getAvailableStock(p.id, loc.id, bKey);
                     if (stock > 0) {
                         hasStock = true;
+                        let extraTransitInfo = '';
+                        if (loc.id === 'loc_transit') {
+                            const bSum = getDetailedStockSummary(p.id, bKey);
+                            extraTransitInfo = `<div class="text-[11px] text-gray-500 mt-1">Packingan: <strong class="text-emerald-700">${bSum.packTotal}</strong> (${bSum.packSingle}S / ${bSum.packBundle}B) • Transit Real: <strong class="text-cyan-700">${bSum.transitRealDisplay}</strong></div>`;
+                        }
                         listDiv.innerHTML += `
                             <div class="flex justify-between items-center bg-gray-50 p-3 rounded-xl border border-gray-100">
                                 <div>
@@ -1525,6 +1596,7 @@
                                     <div class="mt-1">
                                         <span class="text-[11px] bg-indigo-50 text-indigo-700 border border-indigo-100 px-2 py-0.5 rounded font-semibold"><i class="fas fa-tag mr-1"></i>${getBrandLabel(bKey)}</span>
                                     </div>
+                                    ${extraTransitInfo}
                                 </div>
                                 <span class="bg-blue-100 text-blue-800 text-xs font-bold px-2.5 py-1 rounded-lg">Qty: ${stock}</span>
                             </div>
@@ -1695,6 +1767,11 @@
                     if (t.type === 'out') totalOut += t.qty;
                 }
             });
+            data.products.forEach(p => {
+                if (p.brandPackingan && p.brandPackingan[brandId] && p.brandPackingan[brandId].total > 0) {
+                    relatedProductIds.add(p.id);
+                }
+            });
 
             const stockContainer = document.getElementById('brandTabStock');
             stockContainer.innerHTML = '';
@@ -1706,11 +1783,11 @@
                     const prod = data.products.find(p => p.id === pid);
                     if (!prod) return;
 
-                    const prodTotalForBrand = getTotalStock(pid, brandId);
-                    currentTotalStock += prodTotalForBrand;
+                    const bSum = getDetailedStockSummary(pid, brandId);
+                    currentTotalStock += bSum.totalPhysical;
 
                     let locBadges = '';
-                    data.locations.forEach(loc => {
+                    data.locations.filter(l => l.id !== 'loc_transit').forEach(loc => {
                         const locStock = getAvailableStock(pid, loc.id, brandId);
                         if (locStock > 0) {
                             locBadges += `
@@ -1719,6 +1796,20 @@
                                 </span>`;
                         }
                     });
+
+                    if (bSum.packTotal > 0) {
+                        locBadges += `
+                            <span class="inline-flex items-center bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-lg text-xs font-semibold">
+                                <i class="fas fa-box-open text-emerald-600 mr-1.5"></i> Packingan: <strong class="ml-1">${bSum.packTotal}</strong> <span class="text-[10px] ml-1">(${bSum.packSingle}S/${bSum.packBundle}B)</span>
+                            </span>`;
+                    }
+
+                    if (bSum.transitGross > 0 || bSum.transitRealDiff !== 0) {
+                        locBadges += `
+                            <span class="inline-flex items-center bg-cyan-50 text-cyan-800 border border-cyan-200 px-2.5 py-1 rounded-lg text-xs font-semibold">
+                                <i class="fas fa-dolly text-cyan-600 mr-1.5"></i> Transit Real: <strong class="ml-1">${bSum.transitRealDisplay}</strong> <span class="text-[10px] ml-1">(Bruto: ${bSum.transitGross})</span>
+                            </span>`;
+                    }
 
                     if (!locBadges) {
                         locBadges = `<span class="text-xs text-gray-400 italic">Stok habis (0 di semua lokasi)</span>`;
@@ -1732,13 +1823,13 @@
                                     <h5 class="font-bold text-gray-900 text-sm sm:text-base">${prod.name}</h5>
                                 </div>
                                 <div class="mt-2 flex flex-wrap items-center gap-1.5">
-                                    <span class="text-xs text-gray-500 mr-1">Letak:</span>
+                                    <span class="text-xs text-gray-500 mr-1">Rincian:</span>
                                     ${locBadges}
                                 </div>
                             </div>
                             <div class="sm:text-right shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0 flex sm:block justify-between items-center">
-                                <span class="text-xs text-gray-500 block">Total Stok Brand</span>
-                                <span class="text-lg font-extrabold ${prodTotalForBrand > 0 ? 'text-indigo-700' : 'text-gray-400'}">${prodTotalForBrand} pcs</span>
+                                <span class="text-xs text-gray-500 block">Total Stok Fisik</span>
+                                <span class="text-lg font-extrabold ${bSum.totalPhysical > 0 ? 'text-indigo-700' : 'text-gray-400'}">${bSum.totalPhysical} pcs</span>
                             </div>
                         </div>
                     `;
@@ -1838,12 +1929,6 @@
             const pSel = document.getElementById('trxProduct');
             pSel.innerHTML = '<option value="">-- Pilih Produk --</option>' + data.products.map(p => `<option value="${p.id}">${p.sku} - ${p.name}</option>`).join('');
             
-            const locationsForTrx = data.locations.filter(l => l.id !== 'loc_packingan');
-            const locOpts = '<option value="">-- Pilih Lokasi --</option>' + locationsForTrx.map(l => `<option value="${l.id}">${l.code} - ${l.name}</option>`).join('');
-            
-            document.getElementById('trxFromLoc').innerHTML = locOpts;
-            document.getElementById('trxToLoc').innerHTML = locOpts;
-            
             document.getElementById('stockInfo').classList.add('hidden');
         }
 
@@ -1856,8 +1941,12 @@
             const toSel = document.getElementById('trxToLoc');
             const lblFrom = document.getElementById('lblFromLoc');
 
-            const nonPackLocs = data.locations.filter(l => l.id !== 'loc_packingan');
-            const standardLocOpts = '<option value="">-- Pilih Lokasi --</option>' + nonPackLocs.map(l => `<option value="${l.id}">${l.code} - ${l.name}</option>`).join('');
+            // Inbound masuk ke lokasi Rak atau Retur (Transit hanya diisi melalui Transfer/Picking)
+            const inboundLocs = data.locations.filter(l => l.id !== 'loc_transit');
+            const inboundOpts = '<option value="">-- Pilih Lokasi Rak Tujuan --</option>' + inboundLocs.map(l => `<option value="${l.id}">${l.code} - ${l.name}</option>`).join('');
+
+            // Pindah Lokasi (Move): Dari Rak/Transit ke Transit/Rak
+            const allMoveLocOpts = '<option value="">-- Pilih Lokasi --</option>' + data.locations.map(l => `<option value="${l.id}">${l.code} - ${l.name}</option>`).join('');
             
             from.classList.add('hidden');
             to.classList.add('hidden');
@@ -1867,12 +1956,12 @@
             info.dataset.max = "";
 
             if (t === 'in') { 
-                toSel.innerHTML = standardLocOpts;
+                toSel.innerHTML = inboundOpts;
                 to.classList.remove('hidden'); 
                 toSel.required = true; 
             } else if (t === 'out') { 
-                lblFrom.textContent = "Sumber Pengeluaran Stok";
-                fromSel.innerHTML = '<option value="AUTO">Otomatis (Prioritas Packingan &rarr; Rak Gudang)</option>' +
+                lblFrom.textContent = "Sumber Pengeluaran Penjualan";
+                fromSel.innerHTML = '<option value="AUTO">Otomatis (Prioritas Lokasi Transit &rarr; Rak Gudang)</option>' +
                     data.locations.map(l => `<option value="${l.id}">${l.code} - ${l.name}</option>`).join('');
                 fromSel.value = "AUTO";
                 from.classList.remove('hidden'); 
@@ -1880,8 +1969,12 @@
                 updateAvailableStockInfo();
             } else if (t === 'move') { 
                 lblFrom.textContent = "Dari Lokasi";
-                fromSel.innerHTML = standardLocOpts;
-                toSel.innerHTML = standardLocOpts;
+                fromSel.innerHTML = allMoveLocOpts;
+                toSel.innerHTML = allMoveLocOpts;
+                // Default tujuan transfer diarahkan ke Transit agar picking cepat
+                if (data.locations.find(l => l.id === 'loc_transit')) {
+                    toSel.value = 'loc_transit';
+                }
                 from.classList.remove('hidden');
                 to.classList.remove('hidden'); 
                 fromSel.required = true;
@@ -1898,12 +1991,12 @@
             const info = document.getElementById('stockInfo');
 
             if (type === 'out' && brandId && pid && locid === 'AUTO') {
-                const packStock = Math.max(0, getAvailableStock(pid, 'loc_packingan', brandId));
+                const transitStock = Math.max(0, getTransitGrossStock(pid, brandId));
                 const rackStock = getRackStock(pid, brandId);
-                const totalSellable = packStock + rackStock;
+                const totalSellable = transitStock + rackStock;
                 const brandName = getBrandLabel(brandId);
 
-                info.innerHTML = `<i class="fas fa-magic mr-1.5"></i> Stok Siap Jual <strong>${brandName}</strong>: <strong>${totalSellable} pcs</strong> <span class="text-xs ml-1">(Packingan: <strong>${packStock}</strong> | Rak: <strong>${rackStock}</strong>)</span>`;
+                info.innerHTML = `<i class="fas fa-dolly mr-1.5"></i> Stok Siap Jual <strong>${brandName}</strong>: <strong>${totalSellable} pcs</strong> <span class="text-xs ml-1">(Prioritas Transit: <strong>${transitStock}</strong> | Cadangan Rak: <strong>${rackStock}</strong>)</span>`;
                 info.classList.remove('hidden');
                 info.dataset.max = totalSellable;
 
@@ -1913,7 +2006,9 @@
                     info.className = "text-sm text-emerald-700 mt-2 bg-emerald-50 p-3 rounded-xl border border-emerald-200";
                 }
             } else if ((type === 'out' || type === 'move') && brandId && pid && locid) {
-                const avail = getAvailableStock(pid, locid, brandId);
+                const avail = locid === 'loc_transit'
+                    ? getTransitGrossStock(pid, brandId)
+                    : getAvailableStock(pid, locid, brandId);
                 const brandName = getBrandLabel(brandId);
                 info.innerHTML = `<i class="fas fa-info-circle mr-1.5"></i> Stok <strong>${brandName}</strong> di lokasi ini: <strong>${avail}</strong>`;
                 info.classList.remove('hidden');
@@ -1957,7 +2052,7 @@
             if (type === 'out' || type === 'move') {
                 const maxStok = parseInt(document.getElementById('stockInfo').dataset.max || 0);
                 if (qty > maxStok) {
-                    showToast(`Stok Brand Tidak Cukup! Maksimal stok siap jual brand ini hanya: ${maxStok}.`, 'error');
+                    showToast(`Stok Brand Tidak Cukup! Maksimal stok tersedia brand ini hanya: ${maxStok}.`, 'error');
                     return;
                 }
             }
@@ -1965,27 +2060,45 @@
             if (type === 'out' && fromLoc === 'AUTO') {
                 let remQty = qty;
                 const nowIso = new Date().toISOString();
-                const packAvail = Math.max(0, getAvailableStock(prod, 'loc_packingan', brandId));
-                let deductedFromPack = 0;
 
-                if (packAvail > 0 && remQty > 0) {
-                    const takePack = Math.min(packAvail, remQty);
-                    deductedFromPack = takePack;
+                // 1. Prioritas utama: kurangi stok dari Lokasi Transit (dan sisa legacy loc_packingan jika ada)
+                const trsAvail = Math.max(0, getAvailableStock(prod, 'loc_transit', brandId));
+                if (trsAvail > 0 && remQty > 0) {
+                    const takeTrs = Math.min(trsAvail, remQty);
+                    data.transactions.push({
+                        id: `TRX-${Date.now()}-TRS`,
+                        date: nowIso,
+                        type: 'out',
+                        productId: prod,
+                        brandId: brandId,
+                        qty: takeTrs,
+                        fromLoc: 'loc_transit',
+                        toLoc: '',
+                        note: note || 'Penjualan Keluar (Lokasi Transit)',
+                        user: currentUser.username
+                    });
+                    remQty -= takeTrs;
+                }
+
+                const legacyPckAvail = Math.max(0, getAvailableStock(prod, 'loc_packingan', brandId));
+                if (legacyPckAvail > 0 && remQty > 0) {
+                    const takeLegacy = Math.min(legacyPckAvail, remQty);
                     data.transactions.push({
                         id: `TRX-${Date.now()}-PCK`,
                         date: nowIso,
                         type: 'out',
                         productId: prod,
                         brandId: brandId,
-                        qty: takePack,
+                        qty: takeLegacy,
                         fromLoc: 'loc_packingan',
                         toLoc: '',
-                        note: note || 'Penjualan Keluar (Auto Packingan)',
+                        note: note || 'Penjualan Keluar (Transit/Packingan)',
                         user: currentUser.username
                     });
-                    remQty -= takePack;
+                    remQty -= takeLegacy;
                 }
 
+                // 2. Jika stok Transit belum mencukupi, ambil kekurangannya dari Rak Gudang
                 if (remQty > 0) {
                     const racks = getRackLocations();
                     for (let i = 0; i < racks.length && remQty > 0; i++) {
@@ -2002,17 +2115,14 @@
                                 qty: takeRack,
                                 fromLoc: rLoc.id,
                                 toLoc: '',
-                                note: note || `Penjualan Keluar (Auto ${rLoc.name})`,
+                                note: note || `Penjualan Keluar (${rLoc.name})`,
                                 user: currentUser.username
                             });
                             remQty -= takeRack;
                         }
                     }
                 }
-
-                if (deductedFromPack > 0) {
-                    syncBrandPackinganState(prod, brandId, deductedFromPack);
-                }
+                // Catatan Single & Bundle di menu Packingan TIDAK diubah saat transaksi penjualan keluar
             } else {
                 data.transactions.push({
                     id: 'TRX-' + Date.now(),
@@ -2026,18 +2136,14 @@
                     note: note,
                     user: currentUser.username
                 });
-
-                if (type === 'out' && fromLoc === 'loc_packingan') {
-                    syncBrandPackinganState(prod, brandId, qty);
-                }
             }
             
             saveData();
-            showToast('Transaksi berhasil disimpan & stok disinkronkan!', 'success');
+            showToast('Transaksi berhasil disimpan!', 'success');
             prepareTransactionForm();
         }
 
-        // PACKINGAN (ALOKASI OTOMATIS DARI RAK & SINKRON PENJUALAN)
+        // PACKINGAN (BERBASIS STOK LOKASI TRANSIT & TIDAK BERUBAH SAAT TRANSAKSI KELUAR)
         function renderPackingan() {
             const pBrandSel = document.getElementById('packinganBrand');
             const selectedBrandId = pBrandSel ? pBrandSel.value : '';
@@ -2060,7 +2166,7 @@
                     const bObj = data.brands.find(x => x.id === selectedBrandId);
                     const bLabel = bObj ? `${bObj.code} - ${bObj.name}` : 'Brand Terpilih';
                     noticeEl.className = "mb-3 bg-blue-50 border border-blue-200 text-blue-800 px-4 py-2.5 rounded-xl text-xs font-medium flex items-center";
-                    noticeEl.innerHTML = `<i class="fas fa-unlock-alt mr-2 text-blue-600"></i><span>Mode Edit Aktif untuk Brand: <strong>${bLabel}</strong>. Penambahan packingan otomatis memindahkan stok dari Rak Gudang.</span>`;
+                    noticeEl.innerHTML = `<i class="fas fa-unlock-alt mr-2 text-blue-600"></i><span>Mode Edit Aktif untuk Brand: <strong>${bLabel}</strong>. Stok tersedia diambil dari hasil transfer ke <strong>Lokasi Transit</strong>.</span>`;
                 }
             }
 
@@ -2086,14 +2192,13 @@
                     p.brandPackingan = {};
                 }
 
-                let rackStock = 0;
+                let transitGross = 0;
                 let singleVal = 0;
                 let bundleVal = 0;
                 let totalVal = 0;
 
                 if (!isLocked) {
-                    rackStock = getRackStock(p.id, selectedBrandId);
-                    syncBrandPackinganState(p.id, selectedBrandId, 0);
+                    transitGross = Math.max(0, getTransitGrossStock(p.id, selectedBrandId));
                     const savedBrandPack = p.brandPackingan[selectedBrandId];
                     if (savedBrandPack) {
                         singleVal = parseInt(savedBrandPack.single) || 0;
@@ -2101,6 +2206,8 @@
                         totalVal = singleVal + bundleVal;
                     }
                 }
+
+                const sisaTransitReal = transitGross - totalVal;
 
                 const inputClass = isLocked
                     ? "w-full text-center border border-gray-200 rounded-lg px-2 py-1.5 text-sm bg-gray-100 text-gray-400 cursor-not-allowed outline-none"
@@ -2110,20 +2217,23 @@
                     ? "px-4 py-3.5 text-center font-bold text-gray-400 bg-gray-50 border-l border-gray-100"
                     : "px-4 py-3.5 text-center font-bold text-blue-700 bg-blue-50/70 border-l border-blue-100";
 
-                const rackBadge = isLocked
+                const transitBadge = isLocked
                     ? `<span class="text-xs text-gray-400">-</span>`
-                    : `<span class="inline-block px-2.5 py-1 rounded-lg text-xs font-bold ${rackStock > 0 ? 'bg-indigo-50 text-indigo-700 border border-indigo-100' : 'bg-gray-100 text-gray-400'}">${rackStock}</span>`;
+                    : `<div class="flex flex-col items-center">
+                           <span class="inline-block px-2.5 py-1 rounded-lg text-xs font-bold ${transitGross > 0 ? 'bg-cyan-50 text-cyan-800 border border-cyan-200' : 'bg-gray-100 text-gray-400'}">${transitGross} pcs</span>
+                           <span id="pack_rem_${p.id}" class="text-[10px] mt-0.5 ${sisaTransitReal < 0 ? 'text-red-600 font-semibold' : 'text-gray-500'}">Sisa Transit: ${sisaTransitReal}</span>
+                       </div>`;
 
                 const tr = document.createElement('tr');
                 tr.className = 'border-b border-gray-100 hover:bg-blue-50/40 transition';
                 tr.innerHTML = `
                     <td class="px-5 py-3.5 font-medium text-gray-800">${p.sku}<br><span class="text-xs text-gray-500 font-normal">${p.name}</span></td>
-                    <td class="px-4 py-3.5 text-center">${rackBadge}</td>
+                    <td class="px-4 py-3.5 text-center">${transitBadge}</td>
                     <td class="px-4 py-3.5">
-                        <input type="number" id="pack_single_${p.id}" value="${singleVal}" min="0" ${isLocked ? 'disabled' : ''} class="${inputClass}" oninput="calcTotalPack('${p.id}')">
+                        <input type="number" id="pack_single_${p.id}" value="${singleVal}" min="0" ${isLocked ? 'disabled' : ''} class="${inputClass}" oninput="calcTotalPack('${p.id}', ${transitGross})">
                     </td>
                     <td class="px-4 py-3.5">
-                        <input type="number" id="pack_bundle_${p.id}" value="${bundleVal}" min="0" ${isLocked ? 'disabled' : ''} class="${inputClass}" oninput="calcTotalPack('${p.id}')">
+                        <input type="number" id="pack_bundle_${p.id}" value="${bundleVal}" min="0" ${isLocked ? 'disabled' : ''} class="${inputClass}" oninput="calcTotalPack('${p.id}', ${transitGross})">
                     </td>
                     <td class="${totalCellClass}" id="pack_total_${p.id}">
                         ${totalVal}
@@ -2133,10 +2243,17 @@
             });
         }
 
-        function calcTotalPack(id) {
+        function calcTotalPack(id, transitGross = 0) {
             const s = parseInt(document.getElementById(`pack_single_${id}`).value) || 0;
             const b = parseInt(document.getElementById(`pack_bundle_${id}`).value) || 0;
-            document.getElementById(`pack_total_${id}`).textContent = s + b;
+            const tot = s + b;
+            document.getElementById(`pack_total_${id}`).textContent = tot;
+            const remEl = document.getElementById(`pack_rem_${id}`);
+            if (remEl) {
+                const diff = transitGross - tot;
+                remEl.textContent = `Sisa Transit: ${diff}`;
+                remEl.className = `text-[10px] mt-0.5 ${diff < 0 ? 'text-red-600 font-semibold' : 'text-gray-500'}`;
+            }
         }
 
         function saveAllPackingan() {
@@ -2148,30 +2265,25 @@
 
             const brandObj = data.brands.find(b => b.id === selectedBrandId);
             const brandLabel = brandObj ? brandObj.name : 'Brand';
-            const racks = getRackLocations();
 
-            // Validasi terlebih dahulu sebelum mutasi data
+            // Validasi: Total Packingan (Single + Bundle) tidak boleh melebihi stok yang tersedia di Lokasi Transit
             for (let i = 0; i < data.products.length; i++) {
                 const p = data.products[i];
                 const singleInp = parseInt(document.getElementById(`pack_single_${p.id}`).value) || 0;
                 const bundleInp = parseInt(document.getElementById(`pack_bundle_${p.id}`).value) || 0;
                 const newTotal = singleInp + bundleInp;
-                const oldPackStock = Math.max(0, getAvailableStock(p.id, 'loc_packingan', selectedBrandId));
-                const diff = newTotal - oldPackStock;
+                const prevTotal = p.brandPackingan?.[selectedBrandId]?.total || 0;
+                const availTransit = Math.max(0, getTransitGrossStock(p.id, selectedBrandId));
 
-                if (diff > 0) {
-                    const availRack = getRackStock(p.id, selectedBrandId);
-                    if (diff > availRack) {
-                        showToast(`Stok di Rak tidak cukup untuk ${p.sku}!\nPenambahan Packingan: +${diff} pcs, sedangkan stok di Rak hanya ${availRack} pcs.`, 'error');
-                        return;
-                    }
+                if (newTotal > availTransit && newTotal > prevTotal) {
+                    showToast(`Stok di Lokasi Transit tidak cukup untuk ${p.sku}!\nTotal Packingan (${newTotal} pcs) melebihi stok di Lokasi Transit (${availTransit} pcs). Lakukan Pindah Lokasi dari Rak ke Transit terlebih dahulu.`, 'error');
+                    return;
                 }
             }
 
             let hasChanges = false;
-            const nowIso = new Date().toISOString();
 
-            data.products.forEach((p, idx) => {
+            data.products.forEach(p => {
                 if (!p.brandPackingan || typeof p.brandPackingan !== 'object') {
                     p.brandPackingan = {};
                 }
@@ -2181,90 +2293,22 @@
                 const newTotal = singleInp + bundleInp;
 
                 const prevBrandPack = p.brandPackingan[selectedBrandId];
-                const oldPackStock = Math.max(0, getAvailableStock(p.id, 'loc_packingan', selectedBrandId));
-                const diff = newTotal - oldPackStock;
 
-                if (diff !== 0 || !prevBrandPack || prevBrandPack.single !== singleInp || prevBrandPack.bundle !== bundleInp) {
+                if (!prevBrandPack || prevBrandPack.single !== singleInp || prevBrandPack.bundle !== bundleInp || prevBrandPack.total !== newTotal) {
                     hasChanges = true;
-
-                    if (diff > 0) {
-                        // Pindahkan (MOVE) dari Rak Gudang ke lokasi Packingan agar total stok tidak ganda
-                        let remToMove = diff;
-                        for (let r = 0; r < racks.length && remToMove > 0; r++) {
-                            const rLoc = racks[r];
-                            const rAvail = Math.max(0, getAvailableStock(p.id, rLoc.id, selectedBrandId));
-                            if (rAvail > 0) {
-                                const moveQty = Math.min(rAvail, remToMove);
-                                data.transactions.push({
-                                    id: `TRX-PCK-${Date.now()}-${idx}-${r}`,
-                                    date: nowIso,
-                                    type: 'move',
-                                    productId: p.id,
-                                    brandId: selectedBrandId,
-                                    qty: moveQty,
-                                    fromLoc: rLoc.id,
-                                    toLoc: 'loc_packingan',
-                                    note: `Alokasi Packingan (${brandLabel})`,
-                                    user: currentUser.username
-                                });
-                                remToMove -= moveQty;
-                            }
-                        }
-                    } else if (diff < 0) {
-                        // Kembalikan selisih pengurangan dari Packingan ke Rak Gudang pertama (atau Out jika tidak ada rak)
-                        const returnQty = Math.abs(diff);
-                        const primaryRack = racks[0];
-                        if (primaryRack) {
-                            data.transactions.push({
-                                id: `TRX-PCK-${Date.now()}-${idx}-RET`,
-                                date: nowIso,
-                                type: 'move',
-                                productId: p.id,
-                                brandId: selectedBrandId,
-                                qty: returnQty,
-                                fromLoc: 'loc_packingan',
-                                toLoc: primaryRack.id,
-                                note: `Retur Packingan ke ${primaryRack.name} (${brandLabel})`,
-                                user: currentUser.username
-                            });
-                        } else {
-                            data.transactions.push({
-                                id: `TRX-PCK-${Date.now()}-${idx}-OUT`,
-                                date: nowIso,
-                                type: 'out',
-                                productId: p.id,
-                                brandId: selectedBrandId,
-                                qty: returnQty,
-                                fromLoc: 'loc_packingan',
-                                toLoc: '',
-                                note: `Penyesuaian Packingan (${brandLabel})`,
-                                user: currentUser.username
-                            });
-                        }
-                    }
-
                     p.brandPackingan[selectedBrandId] = {
                         single: singleInp,
                         bundle: bundleInp,
                         total: newTotal
                     };
-
-                    let aggSingle = 0;
-                    let aggBundle = 0;
-                    Object.values(p.brandPackingan).forEach(bp => {
-                        aggSingle += parseInt(bp.single) || 0;
-                        aggBundle += parseInt(bp.bundle) || 0;
-                    });
-                    p.single = aggSingle;
-                    p.bundle = aggBundle;
-                    p.total = aggSingle + aggBundle;
                 }
             });
 
             if (hasChanges) {
+                recalculateProductPackinganTotals();
                 saveData();
                 renderPackingan();
-                showToast(`Packingan Brand ${brandLabel} berhasil disimpan & disinkronkan dengan Rak Gudang!`, 'success');
+                showToast(`Catatan Packingan Brand ${brandLabel} berhasil disimpan (mengacu pada stok Lokasi Transit)!`, 'success');
             } else {
                 showToast('Tidak ada perubahan angka pada packingan brand ini.', 'info');
             }
