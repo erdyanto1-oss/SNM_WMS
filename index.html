@@ -8,6 +8,8 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Chart.js untuk Grafik Dashboard -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- SheetJS (XLSX) untuk Ekspor Laporan Excel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <!-- Font Awesome Icons -->
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <!-- Google Font: Inter -->
@@ -378,20 +380,89 @@
             <!-- HISTORY VIEW -->
             <div id="view-history" class="view-section hidden">
                 <div class="bg-white rounded-2xl shadow-sm overflow-hidden">
+                    <!-- Header & Tombol Ekspor Excel -->
                     <div class="p-5 border-b border-gray-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-gray-50/70">
-                        <h3 class="font-bold text-gray-800">Riwayat Transaksi</h3>
+                        <div>
+                            <h3 class="font-bold text-gray-800 text-base sm:text-lg">Riwayat &amp; Ekspor Transaksi</h3>
+                            <p class="text-xs text-gray-500 mt-0.5">Filter berdasarkan rentang tanggal, brand, produk, atau jenis transaksi lalu unduh sebagai Excel.</p>
+                        </div>
                         <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                            <select id="filterHistoryBrand" onchange="renderHistory()" class="bg-white border border-gray-300 rounded-xl px-3 py-1.5 text-xs font-medium focus:ring-2 focus:ring-blue-500 outline-none">
-                                <option value="">Semua Brand</option>
-                            </select>
-                            <select id="filterHistoryType" onchange="renderHistory()" class="bg-white border border-gray-300 rounded-xl px-3 py-1.5 text-xs font-medium focus:ring-2 focus:ring-blue-500 outline-none">
-                                <option value="">Semua Tipe</option>
-                                <option value="in">Barang Masuk</option>
-                                <option value="out">Barang Keluar</option>
-                                <option value="move">Pindah Lokasi</option>
-                            </select>
+                            <button type="button" onclick="resetHistoryFilters()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 transition flex items-center">
+                                <i class="fas fa-undo mr-1.5"></i> Reset Filter
+                            </button>
+                            <button type="button" onclick="exportHistoryToExcel()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition flex items-center">
+                                <i class="fas fa-file-excel mr-1.5 text-sm"></i> Download Excel (.xlsx)
+                            </button>
                         </div>
                     </div>
+
+                    <!-- Panel Filter Periode & Multi-Kriteria -->
+                    <div class="p-5 border-b border-gray-100 bg-white space-y-4">
+                        <!-- Preset Rentang Waktu Cepat -->
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-xs font-semibold text-gray-500 mr-1"><i class="fas fa-calendar-alt mr-1 text-blue-500"></i> Periode Cepat:</span>
+                            <button type="button" onclick="setHistoryDatePreset('all')" data-hpreset="all" class="hpreset-btn px-3 py-1 rounded-full text-xs font-semibold bg-blue-600 text-white transition">Semua Waktu</button>
+                            <button type="button" onclick="setHistoryDatePreset('today')" data-hpreset="today" class="hpreset-btn px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200 transition">Hari Ini (1 Hari)</button>
+                            <button type="button" onclick="setHistoryDatePreset('7days')" data-hpreset="7days" class="hpreset-btn px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200 transition">7 Hari Terakhir</button>
+                            <button type="button" onclick="setHistoryDatePreset('30days')" data-hpreset="30days" class="hpreset-btn px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200 transition">30 Hari Terakhir</button>
+                            <button type="button" onclick="setHistoryDatePreset('thisMonth')" data-hpreset="thisMonth" class="hpreset-btn px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200 transition">Bulan Ini</button>
+                            <span id="historyPresetCustomBadge" class="hidden px-3 py-1 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-700">Custom Tanggal</span>
+                        </div>
+
+                        <!-- Input Custom Tanggal & Filter Gabungan -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-gray-500 uppercase mb-1">Dari Tanggal</label>
+                                <input type="date" id="filterHistoryStartDate" onchange="onHistoryCustomDateChange()" class="w-full bg-white border border-gray-300 rounded-xl px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-blue-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-gray-500 uppercase mb-1">Sampai Tanggal</label>
+                                <input type="date" id="filterHistoryEndDate" onchange="onHistoryCustomDateChange()" class="w-full bg-white border border-gray-300 rounded-xl px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-blue-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-gray-500 uppercase mb-1">Filter Brand</label>
+                                <select id="filterHistoryBrand" onchange="renderHistory()" class="w-full bg-white border border-gray-300 rounded-xl px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-blue-500 outline-none">
+                                    <option value="">Semua Brand</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-gray-500 uppercase mb-1">Filter Produk</label>
+                                <select id="filterHistoryProduct" onchange="renderHistory()" class="w-full bg-white border border-gray-300 rounded-xl px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-blue-500 outline-none">
+                                    <option value="">Semua Produk</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-gray-500 uppercase mb-1">Jenis Transaksi</label>
+                                <select id="filterHistoryType" onchange="renderHistory()" class="w-full bg-white border border-gray-300 rounded-xl px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-blue-500 outline-none">
+                                    <option value="">Semua Tipe</option>
+                                    <option value="in">Barang Masuk (Inbound)</option>
+                                    <option value="out">Barang Keluar (Outbound)</option>
+                                    <option value="move">Pindah Lokasi (Move)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Ringkasan Hasil Filter -->
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+                            <div class="bg-gray-50 border border-gray-200/80 rounded-xl px-3.5 py-2 flex items-center justify-between">
+                                <span class="text-xs text-gray-500 font-medium">Data Terfilter</span>
+                                <span class="text-sm font-extrabold text-gray-800" id="histSummaryCount">0</span>
+                            </div>
+                            <div class="bg-green-50/70 border border-green-200/80 rounded-xl px-3.5 py-2 flex items-center justify-between">
+                                <span class="text-xs text-green-700 font-medium">Total Masuk</span>
+                                <span class="text-sm font-extrabold text-green-700" id="histSummaryIn">0</span>
+                            </div>
+                            <div class="bg-red-50/70 border border-red-200/80 rounded-xl px-3.5 py-2 flex items-center justify-between">
+                                <span class="text-xs text-red-700 font-medium">Total Keluar</span>
+                                <span class="text-sm font-extrabold text-red-700" id="histSummaryOut">0</span>
+                            </div>
+                            <div class="bg-blue-50/70 border border-blue-200/80 rounded-xl px-3.5 py-2 flex items-center justify-between">
+                                <span class="text-xs text-blue-700 font-medium">Total Pindah</span>
+                                <span class="text-sm font-extrabold text-blue-700" id="histSummaryMove">0</span>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="overflow-x-auto">
                         <table class="w-full text-sm text-left text-gray-500">
                             <thead class="text-xs text-gray-700 uppercase bg-gray-100">
@@ -1941,13 +2012,6 @@
             const toSel = document.getElementById('trxToLoc');
             const lblFrom = document.getElementById('lblFromLoc');
 
-            // Inbound masuk ke lokasi Rak atau Retur (Transit hanya diisi melalui Transfer/Picking)
-            const inboundLocs = data.locations.filter(l => l.id !== 'loc_transit');
-            const inboundOpts = '<option value="">-- Pilih Lokasi Rak Tujuan --</option>' + inboundLocs.map(l => `<option value="${l.id}">${l.code} - ${l.name}</option>`).join('');
-
-            // Pindah Lokasi (Move): Dari Rak/Transit ke Transit/Rak
-            const allMoveLocOpts = '<option value="">-- Pilih Lokasi --</option>' + data.locations.map(l => `<option value="${l.id}">${l.code} - ${l.name}</option>`).join('');
-            
             from.classList.add('hidden');
             to.classList.add('hidden');
             fromSel.required = false;
@@ -1955,28 +2019,35 @@
             info.classList.add('hidden');
             info.dataset.max = "";
 
-            if (t === 'in') { 
-                toSel.innerHTML = inboundOpts;
-                to.classList.remove('hidden'); 
-                toSel.required = true; 
-            } else if (t === 'out') { 
-                lblFrom.textContent = "Sumber Pengeluaran Penjualan";
-                fromSel.innerHTML = '<option value="AUTO">Otomatis (Prioritas Lokasi Transit &rarr; Rak Gudang)</option>' +
+            const allLocOpts = '<option value="">-- Pilih Lokasi --</option>' +
+                data.locations.map(l => `<option value="${l.id}">${l.code} - ${l.name}</option>`).join('');
+
+            const inboundLocOpts = '<option value="">-- Pilih Lokasi Rak / Retur --</option>' +
+                data.locations
+                    .filter(l => l.id !== 'loc_transit')
+                    .map(l => `<option value="${l.id}">${l.code} - ${l.name}</option>`)
+                    .join('');
+
+            if (t === 'in') {
+                lblFrom.textContent = 'Dari Lokasi';
+                toSel.innerHTML = inboundLocOpts;
+                to.classList.remove('hidden');
+                toSel.required = true;
+            } else if (t === 'out') {
+                lblFrom.textContent = 'Sumber Pengambilan Stok';
+                fromSel.innerHTML =
+                    '<option value="AUTO_TRANSIT_FIRST">Otomatis (Prioritas Lokasi Transit &rarr; Rak Gudang)</option>' +
                     data.locations.map(l => `<option value="${l.id}">${l.code} - ${l.name}</option>`).join('');
-                fromSel.value = "AUTO";
-                from.classList.remove('hidden'); 
-                fromSel.required = true; 
-                updateAvailableStockInfo();
-            } else if (t === 'move') { 
-                lblFrom.textContent = "Dari Lokasi";
-                fromSel.innerHTML = allMoveLocOpts;
-                toSel.innerHTML = allMoveLocOpts;
-                // Default tujuan transfer diarahkan ke Transit agar picking cepat
-                if (data.locations.find(l => l.id === 'loc_transit')) {
-                    toSel.value = 'loc_transit';
-                }
+                fromSel.value = 'AUTO_TRANSIT_FIRST';
                 from.classList.remove('hidden');
-                to.classList.remove('hidden'); 
+                fromSel.required = true;
+                updateAvailableStockInfo();
+            } else if (t === 'move') {
+                lblFrom.textContent = 'Dari Lokasi';
+                fromSel.innerHTML = allLocOpts;
+                toSel.innerHTML = allLocOpts;
+                from.classList.remove('hidden');
+                to.classList.remove('hidden');
                 fromSel.required = true;
                 toSel.required = true;
                 updateAvailableStockInfo();
@@ -1990,35 +2061,56 @@
             const locid = document.getElementById('trxFromLoc').value;
             const info = document.getElementById('stockInfo');
 
-            if (type === 'out' && brandId && pid && locid === 'AUTO') {
-                const transitStock = Math.max(0, getTransitGrossStock(pid, brandId));
-                const rackStock = getRackStock(pid, brandId);
-                const totalSellable = transitStock + rackStock;
-                const brandName = getBrandLabel(brandId);
+            if (!brandId || !pid) {
+                info.classList.add('hidden');
+                info.dataset.max = "";
+                return;
+            }
 
-                info.innerHTML = `<i class="fas fa-dolly mr-1.5"></i> Stok Siap Jual <strong>${brandName}</strong>: <strong>${totalSellable} pcs</strong> <span class="text-xs ml-1">(Prioritas Transit: <strong>${transitStock}</strong> | Cadangan Rak: <strong>${rackStock}</strong>)</span>`;
-                info.classList.remove('hidden');
-                info.dataset.max = totalSellable;
+            const brandName = getBrandLabel(brandId);
 
-                if (totalSellable === 0) {
-                    info.className = "text-sm text-red-600 mt-2 bg-red-50 p-3 rounded-xl border border-red-100";
+            if (type === 'out') {
+                if (locid === 'AUTO_TRANSIT_FIRST') {
+                    const transitAvail = Math.max(0, getTransitGrossStock(pid, brandId));
+                    const rackAvail = getRackStock(pid, brandId);
+                    const totalSellable = transitAvail + rackAvail;
+                    const packInfo = getPackinganBreakdown(pid, brandId);
+
+                    info.innerHTML = `
+                        <div class="space-y-1">
+                            <div><i class="fas fa-info-circle mr-1.5"></i> Stok Siap Jual <strong>${brandName}</strong>: <strong>${totalSellable}</strong> (Lokasi Transit: <strong>${transitAvail}</strong> &bull; Rak Gudang: <strong>${rackAvail}</strong>)</div>
+                            <div class="text-xs opacity-85">Catatan Packingan (${packInfo.total}: ${packInfo.single}S / ${packInfo.bundle}B) tidak berubah; stok Lokasi Transit diprioritaskan terpotong.</div>
+                        </div>
+                    `;
+                    info.classList.remove('hidden');
+                    info.dataset.max = totalSellable;
+                    info.className = totalSellable === 0
+                        ? "text-sm text-red-600 mt-2 bg-red-50 p-3 rounded-xl border border-red-100"
+                        : "text-sm text-blue-700 mt-2 bg-blue-50 p-3 rounded-xl border border-blue-100";
+                } else if (locid) {
+                    const avail = locid === 'loc_transit'
+                        ? Math.max(0, getTransitGrossStock(pid, brandId))
+                        : getAvailableStock(pid, locid, brandId);
+                    info.innerHTML = `<i class="fas fa-info-circle mr-1.5"></i> Stok <strong>${brandName}</strong> di lokasi ini: <strong>${avail}</strong>`;
+                    info.classList.remove('hidden');
+                    info.dataset.max = avail;
+                    info.className = avail === 0
+                        ? "text-sm text-red-600 mt-2 bg-red-50 p-3 rounded-xl border border-red-100"
+                        : "text-sm text-blue-700 mt-2 bg-blue-50 p-3 rounded-xl border border-blue-100";
                 } else {
-                    info.className = "text-sm text-emerald-700 mt-2 bg-emerald-50 p-3 rounded-xl border border-emerald-200";
+                    info.classList.add('hidden');
+                    info.dataset.max = "";
                 }
-            } else if ((type === 'out' || type === 'move') && brandId && pid && locid) {
+            } else if (type === 'move' && locid) {
                 const avail = locid === 'loc_transit'
-                    ? getTransitGrossStock(pid, brandId)
+                    ? Math.max(0, getTransitGrossStock(pid, brandId))
                     : getAvailableStock(pid, locid, brandId);
-                const brandName = getBrandLabel(brandId);
-                info.innerHTML = `<i class="fas fa-info-circle mr-1.5"></i> Stok <strong>${brandName}</strong> di lokasi ini: <strong>${avail}</strong>`;
+                info.innerHTML = `<i class="fas fa-info-circle mr-1.5"></i> Stok <strong>${brandName}</strong> di lokasi asal: <strong>${avail}</strong>`;
                 info.classList.remove('hidden');
                 info.dataset.max = avail;
-                
-                if (avail === 0) {
-                    info.className = "text-sm text-red-600 mt-2 bg-red-50 p-3 rounded-xl border border-red-100";
-                } else {
-                    info.className = "text-sm text-blue-700 mt-2 bg-blue-50 p-3 rounded-xl border border-blue-100";
-                }
+                info.className = avail === 0
+                    ? "text-sm text-red-600 mt-2 bg-red-50 p-3 rounded-xl border border-red-100"
+                    : "text-sm text-blue-700 mt-2 bg-blue-50 p-3 rounded-xl border border-blue-100";
             } else {
                 info.classList.add('hidden');
                 info.dataset.max = "";
@@ -2033,117 +2125,146 @@
             const fromLoc = document.getElementById('trxFromLoc').value;
             const toLoc = document.getElementById('trxToLoc').value;
             const note = document.getElementById('trxNote').value.trim();
-            
+
+            if (!type) {
+                showToast('Silakan pilih jenis transaksi terlebih dahulu!', 'warning');
+                return;
+            }
             if (!brandId) {
                 showToast('Silakan pilih Brand pemilik produk terlebih dahulu!', 'warning');
                 return;
             }
-
+            if (!prod) {
+                showToast('Silakan pilih produk terlebih dahulu!', 'warning');
+                return;
+            }
             if (isNaN(qty) || qty <= 0) {
                 showToast('Quantity harus lebih dari 0!', 'warning');
                 return;
             }
 
-            if (type === 'move' && fromLoc === toLoc) { 
-                showToast('Lokasi asal dan tujuan tidak boleh sama!', 'warning'); 
-                return; 
-            }
-
-            if (type === 'out' || type === 'move') {
-                const maxStok = parseInt(document.getElementById('stockInfo').dataset.max || 0);
-                if (qty > maxStok) {
-                    showToast(`Stok Brand Tidak Cukup! Maksimal stok tersedia brand ini hanya: ${maxStok}.`, 'error');
+            if (type === 'in') {
+                if (!toLoc) {
+                    showToast('Silakan pilih lokasi rak tujuan!', 'warning');
                     return;
                 }
-            }
-
-            if (type === 'out' && fromLoc === 'AUTO') {
-                let remQty = qty;
-                const nowIso = new Date().toISOString();
-
-                // 1. Prioritas utama: kurangi stok dari Lokasi Transit (dan sisa legacy loc_packingan jika ada)
-                const trsAvail = Math.max(0, getAvailableStock(prod, 'loc_transit', brandId));
-                if (trsAvail > 0 && remQty > 0) {
-                    const takeTrs = Math.min(trsAvail, remQty);
-                    data.transactions.push({
-                        id: `TRX-${Date.now()}-TRS`,
-                        date: nowIso,
-                        type: 'out',
-                        productId: prod,
-                        brandId: brandId,
-                        qty: takeTrs,
-                        fromLoc: 'loc_transit',
-                        toLoc: '',
-                        note: note || 'Penjualan Keluar (Lokasi Transit)',
-                        user: currentUser.username
-                    });
-                    remQty -= takeTrs;
-                }
-
-                const legacyPckAvail = Math.max(0, getAvailableStock(prod, 'loc_packingan', brandId));
-                if (legacyPckAvail > 0 && remQty > 0) {
-                    const takeLegacy = Math.min(legacyPckAvail, remQty);
-                    data.transactions.push({
-                        id: `TRX-${Date.now()}-PCK`,
-                        date: nowIso,
-                        type: 'out',
-                        productId: prod,
-                        brandId: brandId,
-                        qty: takeLegacy,
-                        fromLoc: 'loc_packingan',
-                        toLoc: '',
-                        note: note || 'Penjualan Keluar (Transit/Packingan)',
-                        user: currentUser.username
-                    });
-                    remQty -= takeLegacy;
-                }
-
-                // 2. Jika stok Transit belum mencukupi, ambil kekurangannya dari Rak Gudang
-                if (remQty > 0) {
-                    const racks = getRackLocations();
-                    for (let i = 0; i < racks.length && remQty > 0; i++) {
-                        const rLoc = racks[i];
-                        const rAvail = Math.max(0, getAvailableStock(prod, rLoc.id, brandId));
-                        if (rAvail > 0) {
-                            const takeRack = Math.min(rAvail, remQty);
-                            data.transactions.push({
-                                id: `TRX-${Date.now()}-RK${i}`,
-                                date: nowIso,
-                                type: 'out',
-                                productId: prod,
-                                brandId: brandId,
-                                qty: takeRack,
-                                fromLoc: rLoc.id,
-                                toLoc: '',
-                                note: note || `Penjualan Keluar (${rLoc.name})`,
-                                user: currentUser.username
-                            });
-                            remQty -= takeRack;
-                        }
-                    }
-                }
-                // Catatan Single & Bundle di menu Packingan TIDAK diubah saat transaksi penjualan keluar
-            } else {
                 data.transactions.push({
                     id: 'TRX-' + Date.now(),
                     date: new Date().toISOString(),
-                    type: type,
+                    type: 'in',
                     productId: prod,
                     brandId: brandId,
                     qty: qty,
-                    fromLoc: type === 'in' ? '' : fromLoc,
-                    toLoc: type === 'out' ? '' : toLoc,
+                    fromLoc: '',
+                    toLoc: toLoc,
                     note: note,
                     user: currentUser.username
                 });
+            } else if (type === 'move') {
+                if (!fromLoc || !toLoc) {
+                    showToast('Lokasi asal dan tujuan wajib dipilih!', 'warning');
+                    return;
+                }
+                if (fromLoc === toLoc) {
+                    showToast('Lokasi asal dan tujuan tidak boleh sama!', 'warning');
+                    return;
+                }
+                const maxStok = parseInt(document.getElementById('stockInfo').dataset.max || 0);
+                if (qty > maxStok) {
+                    showToast(`Stok Brand Tidak Cukup! Maksimal stok di lokasi asal hanya: ${maxStok}.`, 'error');
+                    return;
+                }
+                data.transactions.push({
+                    id: 'TRX-' + Date.now(),
+                    date: new Date().toISOString(),
+                    type: 'move',
+                    productId: prod,
+                    brandId: brandId,
+                    qty: qty,
+                    fromLoc: fromLoc,
+                    toLoc: toLoc,
+                    note: note,
+                    user: currentUser.username
+                });
+            } else if (type === 'out') {
+                const maxStok = parseInt(document.getElementById('stockInfo').dataset.max || 0);
+                if (qty > maxStok) {
+                    showToast(`Stok Brand Tidak Cukup! Maksimal stok siap jual untuk brand ini hanya: ${maxStok}.`, 'error');
+                    return;
+                }
+
+                const nowIso = new Date().toISOString();
+                const baseId = Date.now();
+
+                if (fromLoc === 'AUTO_TRANSIT_FIRST') {
+                    let remaining = qty;
+                    let stepIdx = 0;
+
+                    // 1. Prioritas utama: potong stok dari Lokasi Transit
+                    const transitAvail = Math.max(0, getTransitGrossStock(prod, brandId));
+                    if (transitAvail > 0 && remaining > 0) {
+                        const takeTransit = Math.min(transitAvail, remaining);
+                        data.transactions.push({
+                            id: `TRX-${baseId}-${stepIdx++}`,
+                            date: nowIso,
+                            type: 'out',
+                            productId: prod,
+                            brandId: brandId,
+                            qty: takeTransit,
+                            fromLoc: 'loc_transit',
+                            toLoc: '',
+                            note: note ? `${note} [Auto: Transit]` : 'Penjualan Keluar [Auto: Transit]',
+                            user: currentUser.username
+                        });
+                        remaining -= takeTransit;
+                    }
+
+                    // 2. Jika stok Transit belum mencukupi, potong sisa dari Rak Gudang yang tersedia
+                    if (remaining > 0) {
+                        const racks = getRackLocations();
+                        for (let i = 0; i < racks.length && remaining > 0; i++) {
+                            const rLoc = racks[i];
+                            const rAvail = getAvailableStock(prod, rLoc.id, brandId);
+                            if (rAvail > 0) {
+                                const takeRack = Math.min(rAvail, remaining);
+                                data.transactions.push({
+                                    id: `TRX-${baseId}-${stepIdx++}`,
+                                    date: nowIso,
+                                    type: 'out',
+                                    productId: prod,
+                                    brandId: brandId,
+                                    qty: takeRack,
+                                    fromLoc: rLoc.id,
+                                    toLoc: '',
+                                    note: note ? `${note} [Auto: ${rLoc.name}]` : `Penjualan Keluar [Auto: ${rLoc.name}]`,
+                                    user: currentUser.username
+                                });
+                                remaining -= takeRack;
+                            }
+                        }
+                    }
+                } else {
+                    data.transactions.push({
+                        id: 'TRX-' + baseId,
+                        date: nowIso,
+                        type: 'out',
+                        productId: prod,
+                        brandId: brandId,
+                        qty: qty,
+                        fromLoc: fromLoc,
+                        toLoc: '',
+                        note: note,
+                        user: currentUser.username
+                    });
+                }
             }
-            
+
             saveData();
             showToast('Transaksi berhasil disimpan!', 'success');
             prepareTransactionForm();
         }
 
-        // PACKINGAN (BERBASIS STOK LOKASI TRANSIT & TIDAK BERUBAH SAAT TRANSAKSI KELUAR)
+        // PACKINGAN (BERBASIS LOKASI TRANSIT & INDEPENDEN DARI PENJUALAN KELUAR)
         function renderPackingan() {
             const pBrandSel = document.getElementById('packinganBrand');
             const selectedBrandId = pBrandSel ? pBrandSel.value : '';
@@ -2166,7 +2287,7 @@
                     const bObj = data.brands.find(x => x.id === selectedBrandId);
                     const bLabel = bObj ? `${bObj.code} - ${bObj.name}` : 'Brand Terpilih';
                     noticeEl.className = "mb-3 bg-blue-50 border border-blue-200 text-blue-800 px-4 py-2.5 rounded-xl text-xs font-medium flex items-center";
-                    noticeEl.innerHTML = `<i class="fas fa-unlock-alt mr-2 text-blue-600"></i><span>Mode Edit Aktif untuk Brand: <strong>${bLabel}</strong>. Stok tersedia diambil dari hasil transfer ke <strong>Lokasi Transit</strong>.</span>`;
+                    noticeEl.innerHTML = `<i class="fas fa-unlock-alt mr-2 text-blue-600"></i><span>Mode Edit Aktif untuk Brand: <strong>${bLabel}</strong>. Stok tersedia dihitung dari <strong>Lokasi Transit</strong> (hasil transfer picking dari rak).</span>`;
                 }
             }
 
@@ -2181,7 +2302,7 @@
 
             const tbody = document.getElementById('packinganTableBody');
             tbody.innerHTML = '';
-            
+
             if (data.products.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="5" class="px-5 py-8 text-center text-gray-400 italic">Belum ada data produk. Tambahkan produk terlebih dahulu.</td></tr>`;
                 return;
@@ -2192,13 +2313,13 @@
                     p.brandPackingan = {};
                 }
 
-                let transitGross = 0;
+                let transitStock = 0;
                 let singleVal = 0;
                 let bundleVal = 0;
                 let totalVal = 0;
 
                 if (!isLocked) {
-                    transitGross = Math.max(0, getTransitGrossStock(p.id, selectedBrandId));
+                    transitStock = Math.max(0, getTransitGrossStock(p.id, selectedBrandId));
                     const savedBrandPack = p.brandPackingan[selectedBrandId];
                     if (savedBrandPack) {
                         singleVal = parseInt(savedBrandPack.single) || 0;
@@ -2207,7 +2328,13 @@
                     }
                 }
 
-                const sisaTransitReal = transitGross - totalVal;
+                const realSisaTransit = transitStock - totalVal;
+                const transitBadgeHtml = isLocked
+                    ? `<span class="text-xs text-gray-400">-</span>`
+                    : `<div class="flex flex-col items-center">
+                           <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold ${transitStock > 0 ? 'bg-cyan-50 text-cyan-800 border border-cyan-200' : 'bg-gray-100 text-gray-500'}">${transitStock} pcs</span>
+                           <span id="pack_transit_rem_${p.id}" class="text-[10px] mt-1 font-medium ${realSisaTransit < 0 ? 'text-red-600' : 'text-gray-500'}">Real sisa: ${realSisaTransit}</span>
+                       </div>`;
 
                 const inputClass = isLocked
                     ? "w-full text-center border border-gray-200 rounded-lg px-2 py-1.5 text-sm bg-gray-100 text-gray-400 cursor-not-allowed outline-none"
@@ -2217,23 +2344,18 @@
                     ? "px-4 py-3.5 text-center font-bold text-gray-400 bg-gray-50 border-l border-gray-100"
                     : "px-4 py-3.5 text-center font-bold text-blue-700 bg-blue-50/70 border-l border-blue-100";
 
-                const transitBadge = isLocked
-                    ? `<span class="text-xs text-gray-400">-</span>`
-                    : `<div class="flex flex-col items-center">
-                           <span class="inline-block px-2.5 py-1 rounded-lg text-xs font-bold ${transitGross > 0 ? 'bg-cyan-50 text-cyan-800 border border-cyan-200' : 'bg-gray-100 text-gray-400'}">${transitGross} pcs</span>
-                           <span id="pack_rem_${p.id}" class="text-[10px] mt-0.5 ${sisaTransitReal < 0 ? 'text-red-600 font-semibold' : 'text-gray-500'}">Sisa Transit: ${sisaTransitReal}</span>
-                       </div>`;
-
                 const tr = document.createElement('tr');
                 tr.className = 'border-b border-gray-100 hover:bg-blue-50/40 transition';
                 tr.innerHTML = `
                     <td class="px-5 py-3.5 font-medium text-gray-800">${p.sku}<br><span class="text-xs text-gray-500 font-normal">${p.name}</span></td>
-                    <td class="px-4 py-3.5 text-center">${transitBadge}</td>
-                    <td class="px-4 py-3.5">
-                        <input type="number" id="pack_single_${p.id}" value="${singleVal}" min="0" ${isLocked ? 'disabled' : ''} class="${inputClass}" oninput="calcTotalPack('${p.id}', ${transitGross})">
+                    <td class="px-4 py-3.5 text-center" data-transit="${transitStock}" id="pack_transit_cell_${p.id}">
+                        ${transitBadgeHtml}
                     </td>
                     <td class="px-4 py-3.5">
-                        <input type="number" id="pack_bundle_${p.id}" value="${bundleVal}" min="0" ${isLocked ? 'disabled' : ''} class="${inputClass}" oninput="calcTotalPack('${p.id}', ${transitGross})">
+                        <input type="number" id="pack_single_${p.id}" value="${singleVal}" min="0" ${isLocked ? 'disabled' : ''} class="${inputClass}" oninput="calcTotalPack('${p.id}')">
+                    </td>
+                    <td class="px-4 py-3.5">
+                        <input type="number" id="pack_bundle_${p.id}" value="${bundleVal}" min="0" ${isLocked ? 'disabled' : ''} class="${inputClass}" oninput="calcTotalPack('${p.id}')">
                     </td>
                     <td class="${totalCellClass}" id="pack_total_${p.id}">
                         ${totalVal}
@@ -2243,16 +2365,19 @@
             });
         }
 
-        function calcTotalPack(id, transitGross = 0) {
+        function calcTotalPack(id) {
             const s = parseInt(document.getElementById(`pack_single_${id}`).value) || 0;
             const b = parseInt(document.getElementById(`pack_bundle_${id}`).value) || 0;
             const tot = s + b;
             document.getElementById(`pack_total_${id}`).textContent = tot;
-            const remEl = document.getElementById(`pack_rem_${id}`);
-            if (remEl) {
-                const diff = transitGross - tot;
-                remEl.textContent = `Sisa Transit: ${diff}`;
-                remEl.className = `text-[10px] mt-0.5 ${diff < 0 ? 'text-red-600 font-semibold' : 'text-gray-500'}`;
+
+            const transitCell = document.getElementById(`pack_transit_cell_${id}`);
+            const remEl = document.getElementById(`pack_transit_rem_${id}`);
+            if (transitCell && remEl) {
+                const transitStock = parseInt(transitCell.dataset.transit) || 0;
+                const sisa = transitStock - tot;
+                remEl.textContent = `Real sisa: ${sisa}`;
+                remEl.className = `text-[10px] mt-1 font-medium ${sisa < 0 ? 'text-red-600' : 'text-gray-500'}`;
             }
         }
 
@@ -2265,22 +2390,6 @@
 
             const brandObj = data.brands.find(b => b.id === selectedBrandId);
             const brandLabel = brandObj ? brandObj.name : 'Brand';
-
-            // Validasi: Total Packingan (Single + Bundle) tidak boleh melebihi stok yang tersedia di Lokasi Transit
-            for (let i = 0; i < data.products.length; i++) {
-                const p = data.products[i];
-                const singleInp = parseInt(document.getElementById(`pack_single_${p.id}`).value) || 0;
-                const bundleInp = parseInt(document.getElementById(`pack_bundle_${p.id}`).value) || 0;
-                const newTotal = singleInp + bundleInp;
-                const prevTotal = p.brandPackingan?.[selectedBrandId]?.total || 0;
-                const availTransit = Math.max(0, getTransitGrossStock(p.id, selectedBrandId));
-
-                if (newTotal > availTransit && newTotal > prevTotal) {
-                    showToast(`Stok di Lokasi Transit tidak cukup untuk ${p.sku}!\nTotal Packingan (${newTotal} pcs) melebihi stok di Lokasi Transit (${availTransit} pcs). Lakukan Pindah Lokasi dari Rak ke Transit terlebih dahulu.`, 'error');
-                    return;
-                }
-            }
-
             let hasChanges = false;
 
             data.products.forEach(p => {
@@ -2292,9 +2401,8 @@
                 const bundleInp = parseInt(document.getElementById(`pack_bundle_${p.id}`).value) || 0;
                 const newTotal = singleInp + bundleInp;
 
-                const prevBrandPack = p.brandPackingan[selectedBrandId];
-
-                if (!prevBrandPack || prevBrandPack.single !== singleInp || prevBrandPack.bundle !== bundleInp || prevBrandPack.total !== newTotal) {
+                const prev = p.brandPackingan[selectedBrandId];
+                if (!prev || prev.single !== singleInp || prev.bundle !== bundleInp || prev.total !== newTotal) {
                     hasChanges = true;
                     p.brandPackingan[selectedBrandId] = {
                         single: singleInp,
@@ -2308,37 +2416,175 @@
                 recalculateProductPackinganTotals();
                 saveData();
                 renderPackingan();
-                showToast(`Catatan Packingan Brand ${brandLabel} berhasil disimpan (mengacu pada stok Lokasi Transit)!`, 'success');
+                showToast(`Catatan packingan (Single & Bundle) untuk Brand ${brandLabel} berhasil disimpan!`, 'success');
             } else {
                 showToast('Tidak ada perubahan angka pada packingan brand ini.', 'info');
             }
         }
 
-        // HISTORY
-        function renderHistory() {
-            const fBrand = document.getElementById('filterHistoryBrand');
-            const currentBrandFilter = fBrand.value;
-            fBrand.innerHTML = '<option value="">Semua Brand</option><option value="unassigned">Tanpa Brand</option>' + 
-                data.brands.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
-            fBrand.value = currentBrandFilter;
+        // HISTORY & EXCEL EXPORT
+        let activeHistoryPreset = 'all';
 
-            const typeFilter = document.getElementById('filterHistoryType').value;
-            const tbody = document.getElementById('historyTableBody');
-            tbody.innerHTML = '';
-            
-            const sorted = [...data.transactions]
+        function formatLocalDateInput(dateObj) {
+            const yyyy = dateObj.getFullYear();
+            const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const dd = String(dateObj.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
+        function updateHistoryPresetButtons(preset) {
+            activeHistoryPreset = preset;
+            document.querySelectorAll('.hpreset-btn').forEach(btn => {
+                if (btn.dataset.hpreset === preset) {
+                    btn.className = 'hpreset-btn px-3 py-1 rounded-full text-xs font-semibold bg-blue-600 text-white transition';
+                } else {
+                    btn.className = 'hpreset-btn px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200 transition';
+                }
+            });
+            const customBadge = document.getElementById('historyPresetCustomBadge');
+            if (customBadge) {
+                if (preset === 'custom') {
+                    customBadge.classList.remove('hidden');
+                } else {
+                    customBadge.classList.add('hidden');
+                }
+            }
+        }
+
+        function setHistoryDatePreset(preset) {
+            const startInp = document.getElementById('filterHistoryStartDate');
+            const endInp = document.getElementById('filterHistoryEndDate');
+            const now = new Date();
+
+            if (preset === 'all') {
+                startInp.value = '';
+                endInp.value = '';
+            } else if (preset === 'today') {
+                const todayStr = formatLocalDateInput(now);
+                startInp.value = todayStr;
+                endInp.value = todayStr;
+            } else if (preset === '7days') {
+                const past7 = new Date(now);
+                past7.setDate(now.getDate() - 6);
+                startInp.value = formatLocalDateInput(past7);
+                endInp.value = formatLocalDateInput(now);
+            } else if (preset === '30days') {
+                const past30 = new Date(now);
+                past30.setDate(now.getDate() - 29);
+                startInp.value = formatLocalDateInput(past30);
+                endInp.value = formatLocalDateInput(now);
+            } else if (preset === 'thisMonth') {
+                const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+                startInp.value = formatLocalDateInput(firstDay);
+                endInp.value = formatLocalDateInput(now);
+            }
+
+            updateHistoryPresetButtons(preset);
+            renderHistory();
+        }
+
+        function onHistoryCustomDateChange() {
+            const startVal = document.getElementById('filterHistoryStartDate').value;
+            const endVal = document.getElementById('filterHistoryEndDate').value;
+
+            if (startVal && endVal && startVal > endVal) {
+                showToast('Tanggal awal tidak boleh lebih besar dari tanggal akhir!', 'warning');
+                return;
+            }
+
+            if (!startVal && !endVal) {
+                updateHistoryPresetButtons('all');
+            } else {
+                updateHistoryPresetButtons('custom');
+            }
+            renderHistory();
+        }
+
+        function resetHistoryFilters() {
+            document.getElementById('filterHistoryStartDate').value = '';
+            document.getElementById('filterHistoryEndDate').value = '';
+            document.getElementById('filterHistoryBrand').value = '';
+            document.getElementById('filterHistoryProduct').value = '';
+            document.getElementById('filterHistoryType').value = '';
+            updateHistoryPresetButtons('all');
+            renderHistory();
+            showToast('Filter riwayat transaksi telah direset.', 'info');
+        }
+
+        function getFilteredHistoryTransactions() {
+            const startDateStr = document.getElementById('filterHistoryStartDate')?.value || '';
+            const endDateStr = document.getElementById('filterHistoryEndDate')?.value || '';
+            const brandFilter = document.getElementById('filterHistoryBrand')?.value || '';
+            const productFilter = document.getElementById('filterHistoryProduct')?.value || '';
+            const typeFilter = document.getElementById('filterHistoryType')?.value || '';
+
+            let startBound = null;
+            let endBound = null;
+
+            if (startDateStr) {
+                const [sy, sm, sd] = startDateStr.split('-').map(Number);
+                startBound = new Date(sy, sm - 1, sd, 0, 0, 0, 0);
+            }
+            if (endDateStr) {
+                const [ey, em, ed] = endDateStr.split('-').map(Number);
+                endBound = new Date(ey, em - 1, ed, 23, 59, 59, 999);
+            }
+
+            return [...data.transactions]
                 .filter(t => {
                     if (typeFilter && t.type !== typeFilter) return false;
-                    if (currentBrandFilter) {
+                    if (brandFilter) {
                         const tBrand = t.brandId || 'unassigned';
-                        if (tBrand !== currentBrandFilter) return false;
+                        if (tBrand !== brandFilter) return false;
+                    }
+                    if (productFilter && t.productId !== productFilter) return false;
+
+                    if (startBound || endBound) {
+                        const trxDate = new Date(t.date);
+                        if (isNaN(trxDate.getTime())) return false;
+                        if (startBound && trxDate < startBound) return false;
+                        if (endBound && trxDate > endBound) return false;
                     }
                     return true;
                 })
                 .sort((a, b) => new Date(b.date) - new Date(a.date));
+        }
+
+        function renderHistory() {
+            const fBrand = document.getElementById('filterHistoryBrand');
+            const currentBrandFilter = fBrand.value;
+            fBrand.innerHTML = '<option value="">Semua Brand</option><option value="unassigned">Tanpa Brand</option>' + 
+                data.brands.map(b => `<option value="${b.id}">${b.code} - ${b.name}</option>`).join('');
+            fBrand.value = currentBrandFilter;
+
+            const fProd = document.getElementById('filterHistoryProduct');
+            const currentProdFilter = fProd.value;
+            fProd.innerHTML = '<option value="">Semua Produk</option>' + 
+                data.products.map(p => `<option value="${p.id}">${p.sku} - ${p.name}</option>`).join('');
+            fProd.value = currentProdFilter;
+
+            const sorted = getFilteredHistoryTransactions();
+
+            // Hitung ringkasan filter aktif
+            let sumIn = 0;
+            let sumOut = 0;
+            let sumMove = 0;
+            sorted.forEach(t => {
+                if (t.type === 'in') sumIn += t.qty;
+                else if (t.type === 'out') sumOut += t.qty;
+                else if (t.type === 'move') sumMove += t.qty;
+            });
+
+            document.getElementById('histSummaryCount').textContent = `${sorted.length} Trx`;
+            document.getElementById('histSummaryIn').textContent = `+${sumIn}`;
+            document.getElementById('histSummaryOut').textContent = `-${sumOut}`;
+            document.getElementById('histSummaryMove').textContent = `${sumMove}`;
+
+            const tbody = document.getElementById('historyTableBody');
+            tbody.innerHTML = '';
             
             if (sorted.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="8" class="px-5 py-8 text-center text-gray-400 italic">Tidak ada riwayat transaksi sesuai filter.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="8" class="px-5 py-8 text-center text-gray-400 italic">Tidak ada riwayat transaksi sesuai filter &amp; rentang tanggal yang dipilih.</td></tr>`;
                 return;
             }
 
@@ -2364,13 +2610,17 @@
                 }
 
                 const d = new Date(t.date);
+                const prodHtml = prod
+                    ? `<span class="font-bold text-gray-800">${prod.sku}</span><br><span class="text-xs text-gray-500">${prod.name}</span>`
+                    : '-';
+
                 const tr = document.createElement('tr');
                 tr.className = 'border-b border-gray-100 hover:bg-gray-50';
                 tr.innerHTML = `
-                    <td class="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">${d.toLocaleDateString('id-ID')} ${d.getHours()}:${d.getMinutes().toString().padStart(2, '0')}</td>
+                    <td class="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">${d.toLocaleDateString('id-ID')} ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}</td>
                     <td class="px-4 py-3">${badge}</td>
                     <td class="px-4 py-3"><span class="bg-indigo-50 text-indigo-700 border border-indigo-100 px-2 py-0.5 rounded text-xs font-semibold">${brandLabel}</span></td>
-                    <td class="px-4 py-3 font-medium text-gray-800">${prod ? prod.sku : '-'}</td>
+                    <td class="px-4 py-3 font-medium text-gray-800">${prodHtml}</td>
                     <td class="px-4 py-3 text-center font-bold text-gray-800">${t.qty}</td>
                     <td class="px-4 py-3 text-sm">${flow}</td>
                     <td class="px-4 py-3 text-xs">${t.user}</td>
@@ -2378,6 +2628,238 @@
                 `;
                 tbody.appendChild(tr);
             });
+        }
+
+        function exportHistoryToExcel() {
+            const startDateStr = document.getElementById('filterHistoryStartDate')?.value || '';
+            const endDateStr = document.getElementById('filterHistoryEndDate')?.value || '';
+
+            if (startDateStr && endDateStr && startDateStr > endDateStr) {
+                showToast('Tanggal awal tidak boleh lebih besar dari tanggal akhir!', 'warning');
+                return;
+            }
+
+            const filtered = getFilteredHistoryTransactions();
+            if (filtered.length === 0) {
+                showToast('Tidak ada data transaksi pada filter yang dipilih untuk diunduh.', 'warning');
+                return;
+            }
+
+            const brandFilter = document.getElementById('filterHistoryBrand')?.value || '';
+            const productFilter = document.getElementById('filterHistoryProduct')?.value || '';
+            const typeFilter = document.getElementById('filterHistoryType')?.value || '';
+
+            const periodeLabel = (startDateStr || endDateStr)
+                ? `${startDateStr || 'Awal'} s/d ${endDateStr || 'Sekarang'}`
+                : 'Semua Periode';
+
+            const brandFilterLabel = !brandFilter
+                ? 'Semua Brand'
+                : (brandFilter === 'unassigned' ? 'Tanpa Brand' : getBrandLabel(brandFilter));
+
+            const prodFilterObj = productFilter ? data.products.find(p => p.id === productFilter) : null;
+            const prodFilterLabel = prodFilterObj ? `${prodFilterObj.sku} - ${prodFilterObj.name}` : 'Semua Produk';
+
+            const typeMap = {
+                '': 'Semua Jenis Transaksi',
+                'in': 'Barang Masuk (Inbound)',
+                'out': 'Barang Keluar (Outbound)',
+                'move': 'Pindah Lokasi (Move)'
+            };
+            const typeFilterLabel = typeMap[typeFilter] || 'Semua Jenis Transaksi';
+
+            let totalIn = 0;
+            let totalOut = 0;
+            let totalMove = 0;
+            const recapMap = {};
+
+            const detailRows = filtered.map((t, index) => {
+                const prod = data.products.find(x => x.id === t.productId);
+                const brandObj = data.brands.find(x => x.id === t.brandId);
+                const fromL = data.locations.find(x => x.id === t.fromLoc);
+                const toL = data.locations.find(x => x.id === t.toLoc);
+                const d = new Date(t.date);
+
+                const tanggalStr = formatLocalDateInput(d);
+                const jamStr = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+
+                let jenisStr = 'Lainnya';
+                if (t.type === 'in') {
+                    jenisStr = 'Barang Masuk (Inbound)';
+                    totalIn += t.qty;
+                } else if (t.type === 'out') {
+                    jenisStr = 'Barang Keluar (Outbound)';
+                    totalOut += t.qty;
+                } else if (t.type === 'move') {
+                    jenisStr = 'Pindah Lokasi (Move)';
+                    totalMove += t.qty;
+                }
+
+                const brandCode = brandObj ? brandObj.code : (t.brandId === 'unassigned' || !t.brandId ? '-' : 'DEL');
+                const brandName = getBrandLabel(t.brandId);
+                const sku = prod ? prod.sku : '-';
+                const prodName = prod ? prod.name : 'Produk Terhapus';
+
+                // Akumulasi Rekap Per Brand & Produk
+                const rKey = `${brandCode}__${sku}__${prodName}`;
+                if (!recapMap[rKey]) {
+                    recapMap[rKey] = {
+                        brandCode,
+                        brandName,
+                        sku,
+                        prodName,
+                        inQty: 0,
+                        outQty: 0,
+                        moveQty: 0
+                    };
+                }
+                if (t.type === 'in') recapMap[rKey].inQty += t.qty;
+                else if (t.type === 'out') recapMap[rKey].outQty += t.qty;
+                else if (t.type === 'move') recapMap[rKey].moveQty += t.qty;
+
+                return [
+                    index + 1,
+                    t.id,
+                    tanggalStr,
+                    jamStr,
+                    jenisStr,
+                    brandCode,
+                    brandName,
+                    sku,
+                    prodName,
+                    Number(t.qty) || 0,
+                    fromL ? fromL.code : '-',
+                    fromL ? fromL.name : '-',
+                    toL ? toL.code : '-',
+                    toL ? toL.name : '-',
+                    t.user || '-',
+                    t.note || '-'
+                ];
+            });
+
+            // Buat nama file aman & deskriptif
+            const cleanPart = (str) => str.replace(/[^a-zA-Z0-9_-]/g, '_').replace(/_+/g, '_');
+            const typeSlug = typeFilter === 'in' ? 'Masuk' : (typeFilter === 'out' ? 'Keluar' : (typeFilter === 'move' ? 'Pindah' : 'Semua'));
+            const brandSlug = brandFilter ? cleanPart(brandFilterLabel) : 'SemuaBrand';
+            const periodSlug = (startDateStr || endDateStr)
+                ? `${startDateStr || 'Awal'}_sd_${endDateStr || 'Akhir'}`
+                : formatLocalDateInput(new Date());
+            const fileName = `Laporan_Transaksi_WMS_${typeSlug}_${brandSlug}_${periodSlug}.xlsx`;
+
+            if (typeof XLSX === 'undefined') {
+                showToast('Library Excel sedang dimuat, silakan coba beberapa detik lagi.', 'warning');
+                return;
+            }
+
+            const wb = XLSX.utils.book_new();
+
+            // --- SHEET 1: DETAIL RIWAYAT TRANSAKSI ---
+            const sheet1Aoa = [
+                ['LAPORAN RIWAYAT TRANSAKSI GUDANG (WMS PRO)'],
+                ['Periode Tanggal', periodeLabel],
+                ['Filter Brand', brandFilterLabel],
+                ['Filter Produk', prodFilterLabel],
+                ['Filter Jenis Transaksi', typeFilterLabel],
+                ['Waktu Unduh Laporan', new Date().toLocaleString('id-ID')],
+                [],
+                [
+                    'No',
+                    'ID Transaksi',
+                    'Tanggal',
+                    'Jam',
+                    'Jenis Transaksi',
+                    'Kode Brand',
+                    'Nama Brand',
+                    'SKU Produk',
+                    'Nama Produk',
+                    'Qty',
+                    'Kode Lokasi Asal',
+                    'Lokasi Asal',
+                    'Kode Lokasi Tujuan',
+                    'Lokasi Tujuan',
+                    'User',
+                    'Catatan'
+                ],
+                ...detailRows,
+                [],
+                ['', '', '', '', '', '', '', '', 'TOTAL BARANG MASUK (INBOUND)', totalIn],
+                ['', '', '', '', '', '', '', '', 'TOTAL BARANG KELUAR (OUTBOUND)', totalOut],
+                ['', '', '', '', '', '', '', '', 'TOTAL PINDAH LOKASI (MOVE)', totalMove],
+                ['', '', '', '', '', '', '', '', 'JUMLAH BARIS TRANSAKSI', filtered.length]
+            ];
+
+            const ws1 = XLSX.utils.aoa_to_sheet(sheet1Aoa);
+            ws1['!cols'] = [
+                { wch: 5 },  // No
+                { wch: 22 }, // ID Transaksi
+                { wch: 13 }, // Tanggal
+                { wch: 10 }, // Jam
+                { wch: 24 }, // Jenis Transaksi
+                { wch: 14 }, // Kode Brand
+                { wch: 22 }, // Nama Brand
+                { wch: 18 }, // SKU Produk
+                { wch: 32 }, // Nama Produk
+                { wch: 10 }, // Qty
+                { wch: 16 }, // Kode Lokasi Asal
+                { wch: 20 }, // Lokasi Asal
+                { wch: 18 }, // Kode Lokasi Tujuan
+                { wch: 20 }, // Lokasi Tujuan
+                { wch: 14 }, // User
+                { wch: 30 }  // Catatan
+            ];
+            XLSX.utils.book_append_sheet(wb, ws1, 'Riwayat Transaksi');
+
+            // --- SHEET 2: REKAP PER PRODUK & BRAND ---
+            const recapRows = Object.values(recapMap).map((r, idx) => [
+                idx + 1,
+                r.brandCode,
+                r.brandName,
+                r.sku,
+                r.prodName,
+                r.inQty,
+                r.outQty,
+                r.moveQty,
+                r.inQty - r.outQty
+            ]);
+
+            const sheet2Aoa = [
+                ['REKAPITULASI TRANSAKSI PER BRAND & PRODUK'],
+                ['Periode Tanggal', periodeLabel],
+                ['Filter Brand', brandFilterLabel],
+                ['Filter Jenis Transaksi', typeFilterLabel],
+                [],
+                [
+                    'No',
+                    'Kode Brand',
+                    'Nama Brand',
+                    'SKU Produk',
+                    'Nama Produk',
+                    'Total Masuk',
+                    'Total Keluar',
+                    'Total Pindah',
+                    'Selisih (Masuk - Keluar)'
+                ],
+                ...recapRows,
+                [],
+                ['', '', '', '', 'GRAND TOTAL', totalIn, totalOut, totalMove, totalIn - totalOut]
+            ];
+
+            const ws2 = XLSX.utils.aoa_to_sheet(sheet2Aoa);
+            ws2['!cols'] = [
+                { wch: 5 },
+                { wch: 14 },
+                { wch: 22 },
+                { wch: 18 },
+                { wch: 32 },
+                { wch: 14 },
+                { wch: 14 },
+                { wch: 14 },
+                { wch: 22 }
+            ];
+            XLSX.utils.book_append_sheet(wb, ws2, 'Rekap Per Produk');
+
+            XLSX.writeFile(wb, fileName);
+            showToast(`File Excel "${fileName}" (${filtered.length} transaksi) berhasil diunduh!`, 'success');
         }
 
         // USERS
