@@ -90,6 +90,12 @@
                     <label class="block text-sm font-medium text-gray-700">Password</label>
                     <input type="password" id="loginPass" autocomplete="current-password" placeholder="••••••••" class="mt-1 block w-full px-4 py-3 text-base sm:text-sm border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition" onkeypress="if(event.key === 'Enter') doLogin()">
                 </div>
+                <div class="flex items-center justify-between pt-0.5">
+                    <label class="inline-flex items-center cursor-pointer select-none">
+                        <input type="checkbox" id="rememberMeCheck" checked class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 cursor-pointer">
+                        <span class="ml-2 text-xs sm:text-sm text-gray-600 font-medium">Ingat saya (Tetap login di perangkat ini)</span>
+                    </label>
+                </div>
                 <button type="button" onclick="doLogin()" class="w-full bg-blue-600 text-white py-3 rounded-xl hover:bg-blue-700 active:scale-[0.98] transition font-semibold shadow-md shadow-blue-600/20">Login</button>
                 <p id="loginError" class="text-red-500 text-sm text-center hidden bg-red-50 py-2 rounded-lg border border-red-100">Username atau Password salah!</p>
             </div>
@@ -1094,109 +1100,221 @@
         }
 
         function checkLoginState() {
-            const savedUser = sessionStorage.getItem('wms_user');
-            if (savedUser) {
-                currentUser = JSON.parse(savedUser);
-                document.getElementById('loginScreen').classList.add('hidden');
-                postLoginSetup();
-            } else {
-                document.getElementById('loginScreen').classList.remove('hidden');
+            const savedUserRaw = localStorage.getItem('wms_user') || sessionStorage.getItem('wms_user');
+            const lastUsername = localStorage.getItem('wms_last_username') || '';
+            const userInp = document.getElementById('loginUser');
+            if (userInp && lastUsername) {
+                userInp.value = lastUsername;
+            }
+
+            if (savedUserRaw) {
+                try {
+                    const parsedUser = JSON.parse(savedUserRaw);
+                    if (parsedUser && parsedUser.username) {
+                        currentUser = parsedUser;
+                        // Pastikan sesi tetap tersinkron di kedua storage selama aktif
+                        if (localStorage.getItem('wms_user')) {
+                            sessionStorage.setItem('wms_user', JSON.stringify(parsedUser));
+                        }
+                        document.getElementById('loginScreen').classList.add('hidden');
+                        postLoginSetup();
+                        return;
+                    }
+                } catch (e) {
+                    console.error('Gagal membaca sesi login tersimpan:', e);
+                    localStorage.removeItem('wms_user');
+                    sessionStorage.removeItem('wms_user');
+                }
+            }
+            document.getElementById('loginScreen').classList.remove('hidden');
+        }
+
+        // Validasi ulang akun aktif setelah menarik data terbaru dari Google Sheets
+        function validateActiveUserSession() {
+            if (!currentUser || !Array.isArray(data.users) || data.users.length === 0) return;
+
+            const matchedUser = data.users.find(u => u.id === currentUser.id) ||
+                                data.users.find(u => u.username === currentUser.username);
+
+            if (!matchedUser) {
+                showToast('Sesi berakhir karena akun pengguna sudah tidak terdaftar.', 'warning');
+                doLogout();
+                return;
+            }
+
+            // Perbarui data profil/role jika admin melakukan perubahan pada akun ini
+            if (matchedUser.username !== currentUser.username || matchedUser.role !== currentUser.role) {
+                currentUser = { ...matchedUser };
+                const serialized = JSON.stringify(currentUser);
+                if (localStorage.getItem('wms_user')) {
+                    localStorage.setItem('wms_user', serialized);
+                }
+                sessionStorage.setItem('wms_user', serialized);
+                localStorage.setItem('wms_last_username', currentUser.username);
+                applyUserRoleUI();
             }
         }
 
-        // --- 4. MULTI-USER SAFE GOOGLE SHEETS SYNC (PULL-MERGE-PUSH) ---
+        // --- 4. GOOGLE SHEETS SYNC LOGIC & MULTI-USER SMART MERGE ---
         let syncTimeout = null;
-        
-        function saveData() {
-            localStorage.setItem('wms_data', JSON.stringify(data));
+
+        function recordPendingOp(category, id, action = 'upsert') {
+            if (!pendingOps[category]) pendingOps[category] = {};
+            pendingOps[category][id] = {
+                action: action,
+                timestamp: Date.now()
+            };
             persistPendingOps();
-            
-            clearTimeout(syncTimeout);
-            showSyncIndicator('loading');
-            
-            syncTimeout = setTimeout(() => {
-                syncToGoogleSheets();
-            }, 600); 
         }
 
-        // Menggabungkan data server terbaru dengan perubahan lokal yang belum terkirim
-        function mergeRemoteAndLocalData(remoteData) {
-            ensureSystemLocations(remoteData);
+        function saveData() {
+            localStorage.setItem('wms_data', JSON.stringify(data));
+            updateMultiUserStatusBadges();
 
-            // 1. Gabungkan Products
-            const prodMap = new Map();
-            remoteData.products.forEach(p => prodMap.set(p.id, p));
-            Object.entries(pendingOps.products).forEach(([id, op]) => {
-                if (op.action === 'delete') {
-                    prodMap.delete(id);
-                } else if (op.action === 'upsert' && op.item) {
-                    const existing = prodMap.get(id);
-                    const mergedBrandPack = {
-                        ...(existing?.brandPackingan || {}),
-                        ...(op.item.brandPackingan || {})
-                    };
-                    prodMap.set(id, { ...existing, ...op.item, brandPackingan: mergedBrandPack });
-                }
-            });
-            remoteData.products = Array.from(prodMap.values());
+            clearTimeout(syncTimeout);
+            showSyncIndicator('loading');
 
-            // 2. Gabungkan Brands
-            const brandMap = new Map();
-            remoteData.brands.forEach(b => brandMap.set(b.id, b));
-            Object.entries(pendingOps.brands).forEach(([id, op]) => {
-                if (op.action === 'delete') brandMap.delete(id);
-                else if (op.action === 'upsert' && op.item) brandMap.set(id, op.item);
-            });
-            remoteData.brands = Array.from(brandMap.values());
+            syncTimeout = setTimeout(() => {
+                syncToGoogleSheets();
+            }, 800);
+        }
 
-            // 3. Gabungkan Locations
-            const locMap = new Map();
-            remoteData.locations.forEach(l => locMap.set(l.id, l));
-            Object.entries(pendingOps.locations).forEach(([id, op]) => {
-                if (op.action === 'delete') locMap.delete(id);
-                else if (op.action === 'upsert' && op.item) locMap.set(id, op.item);
-            });
-            remoteData.locations = Array.from(locMap.values());
+        function normalizeRemotePayload(remote) {
+            if (!remote || typeof remote !== 'object') return null;
+            const copy = {
+                products: Array.isArray(remote.products) ? remote.products : [],
+                brands: Array.isArray(remote.brands) ? remote.brands : [],
+                locations: Array.isArray(remote.locations) ? remote.locations : [],
+                transactions: Array.isArray(remote.transactions) ? remote.transactions : [],
+                users: Array.isArray(remote.users) ? remote.users : []
+            };
 
-            // 4. Gabungkan Users
-            const userMap = new Map();
-            remoteData.users.forEach(u => userMap.set(u.id, u));
-            Object.entries(pendingOps.users).forEach(([id, op]) => {
-                if (op.action === 'delete') userMap.delete(id);
-                else if (op.action === 'upsert' && op.item) userMap.set(id, op.item);
-            });
-            remoteData.users = Array.from(userMap.values());
-
-            // 5. Gabungkan Transactions (Union berdasarkan ID unik agar transaksi user A & user B tidak pernah hilang)
-            const trxMap = new Map();
-            remoteData.transactions.forEach(t => {
+            copy.transactions.forEach(t => {
                 t.qty = parseInt(t.qty) || 0;
-                trxMap.set(t.id, t);
             });
-            Object.values(pendingOps.transactions).forEach(t => {
-                if (t && t.id) {
-                    t.qty = parseInt(t.qty) || 0;
-                    trxMap.set(t.id, t);
+
+            copy.products.forEach(p => {
+                p.single = parseInt(p.single) || 0;
+                p.bundle = parseInt(p.bundle) || 0;
+                p.total = parseInt(p.total) || 0;
+                if (!p.brandPackingan || typeof p.brandPackingan !== 'object') {
+                    p.brandPackingan = {};
                 }
             });
-            remoteData.transactions = Array.from(trxMap.values());
 
-            // 6. Gabungkan Packingan per (productId, brandId)
-            Object.values(pendingOps.packingan).forEach(pOp => {
-                const prod = remoteData.products.find(p => p.id === pOp.productId);
-                if (prod) {
-                    if (!prod.brandPackingan || typeof prod.brandPackingan !== 'object') {
-                        prod.brandPackingan = {};
+            ensureSystemLocations(copy);
+            return copy;
+        }
+
+        function mergeCollectionById(remoteList, localList, pendingMap) {
+            const map = new Map();
+            (remoteList || []).forEach(item => {
+                if (item && item.id) map.set(item.id, { ...item });
+            });
+
+            const localById = new Map();
+            (localList || []).forEach(item => {
+                if (item && item.id) localById.set(item.id, item);
+            });
+
+            if (pendingMap && typeof pendingMap === 'object') {
+                Object.keys(pendingMap).forEach(id => {
+                    const op = pendingMap[id];
+                    if (!op) return;
+                    if (op.action === 'delete') {
+                        map.delete(id);
+                    } else if (op.action === 'upsert' && localById.has(id)) {
+                        map.set(id, { ...localById.get(id) });
                     }
-                    prod.brandPackingan[pOp.brandId] = { ...pOp.data };
+                });
+            }
+
+            return Array.from(map.values());
+        }
+
+        function mergeRemoteAndLocalData(remoteRaw) {
+            const remote = normalizeRemotePayload(remoteRaw);
+            if (!remote) return;
+
+            // 1. Gabungkan Products beserta catatan brandPackingan dari server & lokal
+            const remoteProdMap = new Map();
+            remote.products.forEach(rp => {
+                if (rp && rp.id) {
+                    remoteProdMap.set(rp.id, {
+                        ...rp,
+                        brandPackingan: { ...(rp.brandPackingan || {}) }
+                    });
                 }
             });
 
-            ensureSystemLocations(remoteData);
-            data = remoteData;
+            const localProdMap = new Map();
+            (data.products || []).forEach(lp => {
+                if (lp && lp.id) localProdMap.set(lp.id, lp);
+            });
+
+            Object.keys(pendingOps.products || {}).forEach(pid => {
+                const op = pendingOps.products[pid];
+                if (!op) return;
+                if (op.action === 'delete') {
+                    remoteProdMap.delete(pid);
+                } else if (op.action === 'upsert' && localProdMap.has(pid)) {
+                    const lp = localProdMap.get(pid);
+                    const existingRemote = remoteProdMap.get(pid);
+                    remoteProdMap.set(pid, {
+                        ...lp,
+                        brandPackingan: {
+                            ...(existingRemote ? existingRemote.brandPackingan : {}),
+                            ...(lp.brandPackingan || {})
+                        }
+                    });
+                }
+            });
+
+            Object.keys(pendingOps.packingan || {}).forEach(key => {
+                const [pid, bid] = key.split('::');
+                if (!pid || !bid) return;
+                const prodTarget = remoteProdMap.get(pid);
+                const localProd = localProdMap.get(pid);
+                if (prodTarget && localProd && localProd.brandPackingan && localProd.brandPackingan[bid]) {
+                    if (!prodTarget.brandPackingan) prodTarget.brandPackingan = {};
+                    prodTarget.brandPackingan[bid] = { ...localProd.brandPackingan[bid] };
+                }
+            });
+
+            const mergedProducts = Array.from(remoteProdMap.values());
+
+            // 2. Gabungkan Brands, Locations, dan Users
+            const mergedBrands = mergeCollectionById(remote.brands, data.brands, pendingOps.brands);
+            const mergedLocations = mergeCollectionById(remote.locations, data.locations, pendingOps.locations);
+            const mergedUsers = mergeCollectionById(remote.users, data.users, pendingOps.users);
+
+            // 3. Gabungkan Transactions berdasarkan ID unik agar transaksi user lain tidak pernah hilang
+            const trxMap = new Map();
+            remote.transactions.forEach(rt => {
+                if (rt && rt.id) trxMap.set(rt.id, { ...rt, qty: parseInt(rt.qty) || 0 });
+            });
+            (data.transactions || []).forEach(lt => {
+                if (!lt || !lt.id) return;
+                const op = pendingOps.transactions ? pendingOps.transactions[lt.id] : null;
+                if (op && op.action === 'delete') {
+                    trxMap.delete(lt.id);
+                } else if (!trxMap.has(lt.id) || (op && op.action === 'upsert')) {
+                    trxMap.set(lt.id, { ...lt, qty: parseInt(lt.qty) || 0 });
+                }
+            });
+            const mergedTransactions = Array.from(trxMap.values());
+
+            data = {
+                products: mergedProducts,
+                brands: mergedBrands,
+                locations: mergedLocations,
+                transactions: mergedTransactions,
+                users: mergedUsers
+            };
+
+            ensureSystemLocations(data);
             recalculateProductPackinganTotals();
             localStorage.setItem('wms_data', JSON.stringify(data));
-            return data;
         }
 
         async function syncToGoogleSheets() {
@@ -1204,129 +1322,129 @@
                 queuedSync = true;
                 return;
             }
+
             isSyncing = true;
+            queuedSync = false;
             showSyncIndicator('loading');
 
-            // Snapshot ID operasi yang akan dikirim pada siklus ini
-            const sentProductIds = Object.keys(pendingOps.products);
-            const sentBrandIds = Object.keys(pendingOps.brands);
-            const sentLocIds = Object.keys(pendingOps.locations);
-            const sentUserIds = Object.keys(pendingOps.users);
-            const sentTrxIds = Object.keys(pendingOps.transactions);
-            const sentPackKeys = Object.keys(pendingOps.packingan);
+            const snapshotOps = JSON.parse(JSON.stringify(pendingOps));
 
             try {
-                // LANGKAH 1: Tarik & gabungkan data terbaru dari server terlebih dahulu (Pull-Before-Push)
-                await pullFromGoogleSheets(true, false);
+                // Tarik data terbaru user lain terlebih dahulu sebelum mengirim (Pull-Before-Push)
+                try {
+                    const pullResp = await fetch(GOOGLE_SHEETS_API_URL);
+                    const pullResult = await pullResp.json();
+                    if (pullResult && pullResult.status === 'success' && pullResult.data) {
+                        mergeRemoteAndLocalData(pullResult.data);
+                        validateActiveUserSession();
+                    }
+                } catch (pullErr) {
+                    console.warn('Pre-push pull dilewati:', pullErr);
+                }
 
-                // LANGKAH 2: Kirim hasil gabungan yang utuh ke Google Sheets
                 const response = await fetch(GOOGLE_SHEETS_API_URL, {
                     method: 'POST',
                     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                     body: JSON.stringify(data)
                 });
-                
+
                 const result = await response.json();
-                if (result.status === 'success') {
-                    // Bersihkan hanya operasi yang sudah berhasil terkirim
-                    sentProductIds.forEach(k => delete pendingOps.products[k]);
-                    sentBrandIds.forEach(k => delete pendingOps.brands[k]);
-                    sentLocIds.forEach(k => delete pendingOps.locations[k]);
-                    sentUserIds.forEach(k => delete pendingOps.users[k]);
-                    sentTrxIds.forEach(k => delete pendingOps.transactions[k]);
-                    sentPackKeys.forEach(k => delete pendingOps.packingan[k]);
+                if (result && result.status === 'success') {
+                    ['products', 'brands', 'locations', 'users', 'transactions', 'packingan'].forEach(cat => {
+                        if (!snapshotOps[cat] || !pendingOps[cat]) return;
+                        Object.keys(snapshotOps[cat]).forEach(id => {
+                            if (pendingOps[cat][id] && pendingOps[cat][id].timestamp === snapshotOps[cat][id].timestamp) {
+                                delete pendingOps[cat][id];
+                            }
+                        });
+                    });
                     persistPendingOps();
 
                     lastSyncTimestamp = new Date();
                     updateMultiUserStatusBadges();
                     showSyncIndicator('success');
+                    refreshActiveViewUI();
                 } else {
                     showSyncIndicator('error');
-                    console.error('Sheet Sync Error:', result.message);
+                    console.error('Sheet Sync Error:', result ? result.message : 'Unknown error');
                 }
             } catch (error) {
                 showSyncIndicator('error');
                 console.error('Fetch Error:', error);
             } finally {
                 isSyncing = false;
-                if (queuedSync) {
+                if (queuedSync || getTotalPendingCount() > 0) {
                     queuedSync = false;
-                    syncToGoogleSheets();
+                    setTimeout(() => syncToGoogleSheets(), 500);
                 }
             }
         }
 
-        async function pullFromGoogleSheets(isPrePush = false, notifyUser = false) {
-            if (!isPrePush) showSyncIndicator('loading_pull');
+        async function pullFromGoogleSheets(silent = false, manual = false) {
+            if (isSyncing) return;
+            isSyncing = true;
+            if (!silent) showSyncIndicator('loading_pull');
+
             try {
                 const response = await fetch(GOOGLE_SHEETS_API_URL);
                 const result = await response.json();
-                
-                if (result.status === 'success' && result.data) {
-                    if (result.data.transactions) {
-                        result.data.transactions.forEach(t => t.qty = parseInt(t.qty) || 0);
-                    }
-                    if (result.data.products) {
-                        result.data.products.forEach(p => {
-                            p.single = parseInt(p.single) || 0;
-                            p.bundle = parseInt(p.bundle) || 0;
-                            p.total = parseInt(p.total) || 0;
-                            if (!p.brandPackingan || typeof p.brandPackingan !== 'object') {
-                                p.brandPackingan = {};
-                            }
-                        });
-                    }
-                    
+
+                if (result && result.status === 'success' && result.data) {
                     mergeRemoteAndLocalData(result.data);
+                    validateActiveUserSession();
                     lastSyncTimestamp = new Date();
                     updateMultiUserStatusBadges();
-                    
-                    if (!isPrePush) {
-                        showSyncIndicator('success_pull');
-                        if (notifyUser) showToast('Data terbaru berhasil disinkronkan!', 'success');
-                        
-                        // Hindari me-reset form jika user sedang mengetik di input/select
-                        const activeTag = document.activeElement?.tagName;
-                        const isTyping = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
-                        const activeViewEls = document.querySelectorAll('.view-section:not(.hidden)');
-                        if (activeViewEls.length > 0 && currentUser && !isTyping) {
-                            const activeViewId = activeViewEls[0].id.replace('view-', '');
-                            if (activeViewId !== 'transactions' && activeViewId !== 'packingan') {
-                                navigate(activeViewId, true);
-                            } else if (activeViewId === 'transactions') {
-                                updateAvailableStockInfo();
-                            }
-                        }
-                    }
-                    return true;
+
+                    if (!silent) showSyncIndicator('success_pull');
+                    if (manual) showToast('Data berhasil disinkronkan dengan server!', 'success');
+
+                    refreshActiveViewUI();
                 }
             } catch (error) {
-                if (!isPrePush) showSyncIndicator('error');
+                if (!silent) showSyncIndicator('error');
+                if (manual) showToast('Gagal terhubung ke server. Menggunakan data lokal.', 'warning');
                 console.error('Pull Error:', error);
+            } finally {
+                isSyncing = false;
             }
-            return false;
+        }
+
+        function refreshActiveViewUI() {
+            if (!currentUser) return;
+            const activeViewEls = document.querySelectorAll('.view-section:not(.hidden)');
+            if (activeViewEls.length > 0) {
+                const viewId = activeViewEls[0].id.replace('view-', '');
+                if (viewId === 'dashboard') renderDashboard();
+                else if (viewId === 'products') renderProducts();
+                else if (viewId === 'locations') renderLocations();
+                else if (viewId === 'brands') renderBrands();
+                else if (viewId === 'packingan') renderPackingan();
+                else if (viewId === 'history') renderHistory();
+                else if (viewId === 'users') renderUsers();
+                else if (viewId === 'transactions') updateAvailableStockInfo();
+            }
         }
 
         function showSyncIndicator(state) {
             const el = document.getElementById('syncStatus');
             if (!el) return;
             if (state === 'loading') {
-                el.innerHTML = '<i class="fas fa-sync fa-spin text-blue-500 mr-1 sm:mr-1.5"></i> <span class="hidden sm:inline">Menyimpan...</span><span class="sm:hidden">Sync...</span>';
-                el.className = "text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-full bg-blue-50 text-blue-600 flex items-center";
+                el.innerHTML = '<i class="fas fa-upload fa-bounce text-blue-500 mr-1 sm:mr-1.5"></i> Menyimpan...';
+                el.className = "text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-full bg-blue-50 text-blue-600 flex items-center transition";
             } else if (state === 'loading_pull') {
-                el.innerHTML = '<i class="fas fa-download fa-bounce text-purple-500 mr-1 sm:mr-1.5"></i> <span class="hidden sm:inline">Mengunduh...</span><span class="sm:hidden">Update...</span>';
-                el.className = "text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-full bg-purple-50 text-purple-600 flex items-center";
+                el.innerHTML = '<i class="fas fa-sync-alt fa-spin text-purple-500 mr-1 sm:mr-1.5"></i> Sinkron...';
+                el.className = "text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-full bg-purple-50 text-purple-600 flex items-center transition";
             } else if (state === 'success' || state === 'success_pull') {
                 const isPull = state === 'success_pull';
-                el.innerHTML = `<i class="fas fa-check-circle text-green-500 mr-1 sm:mr-1.5"></i> ${isPull ? 'Terupdate' : 'Tersimpan'}`;
-                el.className = "text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-full bg-green-50 text-green-600 flex items-center";
+                el.innerHTML = `<i class="fas fa-check-circle text-green-500 mr-1 sm:mr-1.5"></i> ${isPull ? 'Data Terbaru' : 'Tersimpan'}`;
+                el.className = "text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-full bg-green-50 text-green-600 flex items-center transition";
                 setTimeout(() => {
                     el.innerHTML = '<i class="fas fa-shield-alt text-emerald-500 mr-1 sm:mr-1.5"></i> Multi-User Aktif';
                     el.className = "text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-full bg-gray-100 text-gray-600 flex items-center hover:ring-2 hover:ring-blue-200 transition";
                 }, 3000);
             } else if (state === 'error') {
-                el.innerHTML = '<i class="fas fa-exclamation-triangle text-amber-500 mr-1 sm:mr-1.5"></i> Offline / Antre';
-                el.className = "text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-full bg-amber-50 text-amber-700 flex items-center";
+                el.innerHTML = '<i class="fas fa-exclamation-triangle text-red-500 mr-1 sm:mr-1.5"></i> Offline / Antre';
+                el.className = "text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-full bg-red-50 text-red-600 flex items-center transition";
             }
         }
 
@@ -1345,13 +1463,14 @@
                     const trxBrand = trx.brandId || 'unassigned';
                     if (trxBrand !== brandId) return;
                 }
+                const qty = parseInt(trx.qty) || 0;
                 if (trx.type === 'in' && (!locationId || trx.toLoc === locationId)) {
-                    stock += trx.qty;
+                    stock += qty;
                 } else if (trx.type === 'out' && (!locationId || trx.fromLoc === locationId)) {
-                    stock -= trx.qty;
+                    stock -= qty;
                 } else if (trx.type === 'move') {
-                    if (!locationId || trx.toLoc === locationId) stock += trx.qty;
-                    if (!locationId || trx.fromLoc === locationId) stock -= trx.qty;
+                    if (!locationId || trx.toLoc === locationId) stock += qty;
+                    if (!locationId || trx.fromLoc === locationId) stock -= qty;
                 }
             });
             return stock;
@@ -1441,15 +1560,26 @@
 
         // --- 6. AUTH & NAVIGATION ---
         function doLogin() {
-            const u = document.getElementById('loginUser').value.trim();
-            const p = document.getElementById('loginPass').value;
+            const u = (document.getElementById('loginUser')?.value || '').trim();
+            const p = document.getElementById('loginPass')?.value || '';
+            const remember = document.getElementById('rememberMeCheck')?.checked ?? true;
             const user = data.users.find(x => x.username === u && x.password === p);
-            
+
             if (user) {
-                currentUser = user;
-                sessionStorage.setItem('wms_user', JSON.stringify(user));
+                currentUser = { ...user };
+                const serialized = JSON.stringify(currentUser);
+                localStorage.setItem('wms_last_username', user.username);
+                sessionStorage.setItem('wms_user', serialized);
+
+                if (remember) {
+                    localStorage.setItem('wms_user', serialized);
+                } else {
+                    localStorage.removeItem('wms_user');
+                }
+
                 document.getElementById('loginError').classList.add('hidden');
                 document.getElementById('loginScreen').classList.add('hidden');
+                document.getElementById('loginPass').value = '';
                 showToast(`Selamat datang, ${user.username}!`, 'success');
                 postLoginSetup();
             } else {
@@ -1458,18 +1588,24 @@
         }
 
         function doLogout() {
+            const lastUser = currentUser?.username || localStorage.getItem('wms_last_username') || '';
             currentUser = null;
+            localStorage.removeItem('wms_user');
             sessionStorage.removeItem('wms_user');
+
             document.getElementById('loginScreen').classList.remove('hidden');
-            document.getElementById('loginUser').value = '';
+            document.getElementById('loginUser').value = lastUser;
             document.getElementById('loginPass').value = '';
+            document.getElementById('loginError').classList.add('hidden');
+            toggleSidebar(true);
         }
 
-        function postLoginSetup() {
+        function applyUserRoleUI() {
+            if (!currentUser) return;
             document.getElementById('userNameDisplay').textContent = currentUser.username;
             document.getElementById('userRoleDisplay').textContent = currentUser.role === 'admin' ? 'Administrator' : 'Staff';
             document.getElementById('userInitial').textContent = currentUser.username.charAt(0).toUpperCase();
-            
+
             const adminEls = document.querySelectorAll('.admin-only');
             if (currentUser.role === 'admin') {
                 document.getElementById('menuUsers').classList.remove('hidden');
@@ -1478,34 +1614,40 @@
                 document.getElementById('menuUsers').classList.add('hidden');
                 adminEls.forEach(el => el.classList.add('hidden'));
             }
+        }
+
+        function postLoginSetup() {
+            applyUserRoleUI();
             navigate('dashboard');
         }
 
-        function navigate(viewId, silentRefresh = false) {
+        function navigate(viewId) {
             document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
             document.querySelectorAll('.menu-item').forEach(el => {
                 el.classList.remove('bg-gray-800', 'border-l-4', 'border-blue-500', 'text-white');
                 el.classList.add('text-gray-300');
             });
 
-            // Sync Mobile Bottom Navigation Bar state
+            // Highlight tombol navigasi bawah di layar HP
             document.querySelectorAll('.bnav-item').forEach(btn => {
                 if (btn.dataset.bnav === viewId) {
-                    btn.classList.add('text-blue-600');
+                    btn.classList.add('text-blue-600', 'font-semibold');
                     btn.classList.remove('text-gray-500');
                 } else {
-                    btn.classList.remove('text-blue-600');
+                    btn.classList.remove('text-blue-600', 'font-semibold');
                     btn.classList.add('text-gray-500');
                 }
             });
-            
-            document.getElementById(`view-${viewId}`).classList.remove('hidden');
+
+            const targetSection = document.getElementById(`view-${viewId}`);
+            if (targetSection) targetSection.classList.remove('hidden');
+
             const activeMenu = document.querySelector(`.menu-item[data-target="${viewId}"]`);
             if (activeMenu) {
                 activeMenu.classList.add('bg-gray-800', 'border-l-4', 'border-blue-500', 'text-white');
                 activeMenu.classList.remove('text-gray-300');
             }
-            
+
             const titles = {
                 dashboard: 'Dashboard WMS',
                 locations: 'Manajemen Lokasi',
@@ -1516,13 +1658,9 @@
                 history: 'Riwayat Transaksi',
                 users: 'Manajemen User'
             };
-            document.getElementById('pageTitle').textContent = titles[viewId];
-            
-            if (!silentRefresh) {
-                if (window.innerWidth < 768) toggleSidebar(true);
-                const mainEl = document.getElementById('mainContent');
-                if (mainEl) mainEl.scrollTop = 0;
-            }
+            document.getElementById('pageTitle').textContent = titles[viewId] || 'WMS Pro';
+
+            if (window.innerWidth < 768) toggleSidebar(true);
 
             if (viewId === 'dashboard') renderDashboard();
             if (viewId === 'products') renderProducts();
@@ -1537,6 +1675,7 @@
         function toggleSidebar(forceClose = false) {
             const sb = document.getElementById('sidebar');
             const ov = document.getElementById('sidebarOverlay');
+            if (!sb || !ov) return;
             if (forceClose) {
                 sb.classList.add('-translate-x-full');
                 sb.classList.remove('translate-x-0');
@@ -1556,13 +1695,17 @@
         }
 
         function openModal(id) {
-            document.getElementById(id).classList.remove('hidden');
-            document.getElementById(id).classList.add('flex');
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.remove('hidden');
+            el.classList.add('flex');
         }
 
         function closeModal(id) {
-            document.getElementById(id).classList.add('hidden');
-            document.getElementById(id).classList.remove('flex');
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.add('hidden');
+            el.classList.remove('flex');
         }
 
         function openAddProductModal() {
@@ -1606,24 +1749,25 @@
         function renderDashboard() {
             document.getElementById('dashTotalProd').textContent = data.products.length;
             document.getElementById('dashTotalLoc').textContent = data.locations.length;
-            
+
             let inBulanIni = 0;
             let outBulanIni = 0;
             const now = new Date();
             const currMonth = now.getMonth();
             const currYear = now.getFullYear();
-            
+
             let prodOutCounter = {};
 
             data.transactions.forEach(t => {
                 const d = new Date(t.date);
+                const qty = parseInt(t.qty) || 0;
                 if (d.getMonth() === currMonth && d.getFullYear() === currYear) {
-                    if (t.type === 'in') inBulanIni += t.qty;
-                    if (t.type === 'out') outBulanIni += t.qty;
+                    if (t.type === 'in') inBulanIni += qty;
+                    if (t.type === 'out') outBulanIni += qty;
                 }
-                
+
                 if (t.type === 'out') {
-                    prodOutCounter[t.productId] = (prodOutCounter[t.productId] || 0) + t.qty;
+                    prodOutCounter[t.productId] = (prodOutCounter[t.productId] || 0) + qty;
                 }
             });
 
@@ -1649,18 +1793,18 @@
         }
 
         function renderChart() {
-            const ctx = document.getElementById('transactionChart').getContext('2d');
+            const canvas = document.getElementById('transactionChart');
+            if (!canvas || typeof Chart === 'undefined') return;
+            const ctx = canvas.getContext('2d');
             if (chartInstance) chartInstance.destroy();
 
-            const dateKeys = [];
             const labels = [];
             const inData = [];
             const outData = [];
-            
+
             for (let i = 6; i >= 0; i--) {
                 const d = new Date();
                 d.setDate(d.getDate() - i);
-                dateKeys.push(formatLocalDateInput(d));
                 labels.push(d.toLocaleDateString('id-ID', {day: 'numeric', month: 'short'}));
                 inData.push(0);
                 outData.push(0);
@@ -1668,12 +1812,12 @@
 
             data.transactions.forEach(t => {
                 const d = new Date(t.date);
-                if (isNaN(d.getTime())) return;
-                const dKey = formatLocalDateInput(d);
-                const idx = dateKeys.indexOf(dKey);
+                const dStr = d.toLocaleDateString('id-ID', {day: 'numeric', month: 'short'});
+                const idx = labels.indexOf(dStr);
+                const qty = parseInt(t.qty) || 0;
                 if (idx !== -1) {
-                    if (t.type === 'in') inData[idx] += t.qty;
-                    if (t.type === 'out') outData[idx] += t.qty;
+                    if (t.type === 'in') inData[idx] += qty;
+                    if (t.type === 'out') outData[idx] += qty;
                 }
             });
 
@@ -1692,10 +1836,10 @@
 
         // PRODUCTS
         function renderProducts() {
-            const term = document.getElementById('searchProduct').value.toLowerCase();
+            const term = (document.getElementById('searchProduct')?.value || '').toLowerCase();
             const tbody = document.getElementById('productTableBody');
             tbody.innerHTML = '';
-            
+
             const filtered = data.products.filter(p => p.name.toLowerCase().includes(term) || p.sku.toLowerCase().includes(term));
 
             if (filtered.length === 0) {
@@ -1722,7 +1866,7 @@
                 } else {
                     brandBadgesHtml = `<div class="flex flex-wrap gap-1">` + Array.from(brandIds).map(bid => {
                         const bStock = getTotalStock(p.id, bid);
-                        return `<span onclick="showBrandDetail('${bid}')" class="cursor-pointer inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-100 hover:bg-indigo-100 transition">${escapeHtml(getBrandLabel(bid))} (${bStock})</span>`;
+                        return `<span onclick="showBrandDetail('${escapeHtml(bid)}')" class="cursor-pointer inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-100 hover:bg-indigo-100 transition">${escapeHtml(getBrandLabel(bid))} (${bStock})</span>`;
                     }).join('') + `</div>`;
                 }
 
@@ -1741,21 +1885,21 @@
 
                 const tr = document.createElement('tr');
                 tr.className = 'border-b border-gray-100 hover:bg-gray-50 transition';
-                let actBtn = currentUser.role === 'admin' ? 
-                    `<button type="button" onclick="editProduct('${p.id}')" class="text-blue-500 hover:text-blue-700 p-2 mr-1"><i class="fas fa-edit"></i></button>
-                     <button type="button" onclick="deleteProduct('${p.id}')" class="text-red-500 hover:text-red-700 p-2"><i class="fas fa-trash"></i></button>` : '-';
-                
+                let actBtn = currentUser && currentUser.role === 'admin' ? 
+                    `<button type="button" onclick="editProduct('${escapeHtml(p.id)}')" class="text-blue-500 hover:text-blue-700 p-1.5 mr-1"><i class="fas fa-edit"></i></button>
+                     <button type="button" onclick="deleteProduct('${escapeHtml(p.id)}')" class="text-red-500 hover:text-red-700 p-1.5"><i class="fas fa-trash"></i></button>` : '-';
+
                 tr.innerHTML = `
-                    <td class="px-4 sm:px-5 py-3.5 font-mono text-xs font-semibold text-gray-900 whitespace-nowrap">${escapeHtml(p.sku)}</td>
-                    <td class="px-4 sm:px-5 py-3.5 font-medium text-gray-800 min-w-[140px]">${escapeHtml(p.name)}</td>
-                    <td class="px-4 sm:px-5 py-3.5 min-w-[130px]">${brandBadgesHtml}</td>
-                    <td class="px-4 sm:px-5 py-3.5 min-w-[200px]">${breakdownHtml}</td>
+                    <td class="px-4 sm:px-5 py-3.5 font-mono text-xs font-semibold text-gray-900">${escapeHtml(p.sku)}</td>
+                    <td class="px-4 sm:px-5 py-3.5 font-medium text-gray-800">${escapeHtml(p.name)}</td>
+                    <td class="px-4 sm:px-5 py-3.5">${brandBadgesHtml}</td>
+                    <td class="px-4 sm:px-5 py-3.5">${breakdownHtml}</td>
                     <td class="px-4 sm:px-5 py-3.5 text-center">
-                        <span onclick="showProductStockDetail('${p.id}')" title="Klik untuk lihat detail lengkap Rak, Packingan & Lokasi Transit" class="inline-flex items-center justify-center bg-blue-100 text-blue-800 px-3.5 py-1.5 rounded-full font-bold cursor-pointer hover:bg-blue-200 active:scale-95 transition group">
+                        <span onclick="showProductStockDetail('${escapeHtml(p.id)}')" title="Klik untuk lihat detail lengkap Rak, Packingan & Lokasi Transit" class="inline-flex items-center justify-center bg-blue-100 text-blue-800 px-4 py-1.5 rounded-full font-bold cursor-pointer hover:bg-blue-200 hover:shadow-sm transition group">
                             ${summary.totalPhysical} <i class="fas fa-search-location ml-2 text-blue-400 group-hover:text-blue-600"></i>
                         </span>
                     </td>
-                    <td class="px-4 sm:px-5 py-3.5 text-center whitespace-nowrap admin-only ${currentUser.role === 'admin' ? '' : 'hidden'}">${actBtn}</td>
+                    <td class="px-4 sm:px-5 py-3.5 text-center admin-only ${currentUser && currentUser.role === 'admin' ? '' : 'hidden'}">${actBtn}</td>
                 `;
                 tbody.appendChild(tr);
             });
@@ -1774,24 +1918,24 @@
             const overall = getDetailedStockSummary(prod.id, null);
 
             listDiv.innerHTML += `
-                <div class="grid grid-cols-3 gap-2 mb-4">
-                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 sm:p-3 text-center">
+                <div class="grid grid-cols-3 gap-2.5 mb-4">
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">
                         <span class="block text-[10px] uppercase font-bold text-slate-500">Stok Rak</span>
-                        <span class="text-base sm:text-lg font-extrabold text-slate-800">${overall.rack}</span>
+                        <span class="text-lg font-extrabold text-slate-800">${overall.rack}</span>
                     </div>
-                    <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 sm:p-3 text-center">
+                    <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-center">
                         <span class="block text-[10px] uppercase font-bold text-emerald-700">Packingan</span>
-                        <span class="text-base sm:text-lg font-extrabold text-emerald-700">${overall.packTotal}</span>
-                        <span class="block text-[10px] text-emerald-600">${overall.packSingle}S • ${overall.packBundle}B</span>
+                        <span class="text-lg font-extrabold text-emerald-700">${overall.packTotal}</span>
+                        <span class="block text-[10px] text-emerald-600">${overall.packSingle} Single • ${overall.packBundle} Bundle</span>
                     </div>
-                    <div class="bg-cyan-50 border border-cyan-200 rounded-xl p-2.5 sm:p-3 text-center">
+                    <div class="bg-cyan-50 border border-cyan-200 rounded-xl p-3 text-center">
                         <span class="block text-[10px] uppercase font-bold text-cyan-700">Transit (Real)</span>
-                        <span class="text-base sm:text-lg font-extrabold text-cyan-800">${overall.transitRealDisplay}</span>
-                        <span class="block text-[10px] text-cyan-700">Bruto: ${overall.transitGross} − Pack: ${overall.packTotal}${overall.transitRealDiff < 0 ? ` (${overall.transitRealDiff})` : ''}</span>
+                        <span class="text-lg font-extrabold text-cyan-800">${overall.transitRealDisplay}</span>
+                        <span class="block text-[10px] text-cyan-700">Bruto: ${overall.transitGross} − Pack: ${overall.packTotal}${overall.transitRealDiff < 0 ? ` (Selisih ${overall.transitRealDiff})` : ''}</span>
                     </div>
                 </div>
             `;
-            
+
             let hasDetail = false;
             const brandKeys = [...data.brands.map(b => b.id), 'unassigned'];
 
@@ -1801,13 +1945,13 @@
                     if (stock > 0) {
                         hasDetail = true;
                         const sysBadge = loc.isSystem ? `<span class="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded uppercase ml-2 border border-amber-200 font-bold">System</span>` : '';
-                        const brandName = escapeHtml(getBrandLabel(bKey));
-                        
+                        const brandName = getBrandLabel(bKey);
+
                         listDiv.innerHTML += `
                             <div class="flex justify-between items-center bg-white p-3 rounded-xl border border-gray-200 shadow-sm">
                                 <div>
                                     <div class="flex items-center flex-wrap gap-1.5">
-                                        <span class="bg-indigo-100 text-indigo-800 text-xs font-bold px-2 py-0.5 rounded-md"><i class="fas fa-tag mr-1"></i>${brandName}</span>
+                                        <span class="bg-indigo-100 text-indigo-800 text-xs font-bold px-2 py-0.5 rounded-md"><i class="fas fa-tag mr-1"></i>${escapeHtml(brandName)}</span>
                                         <span class="font-bold text-gray-800 text-sm">${escapeHtml(loc.name)}</span> ${sysBadge}
                                     </div>
                                     <div class="text-xs text-gray-500 font-mono mt-1"><i class="fas fa-hashtag text-gray-300"></i> ${escapeHtml(loc.code)}</div>
@@ -1825,12 +1969,12 @@
                 const bSum = getDetailedStockSummary(prod.id, bKey);
                 if (bSum.transitGross > 0 || bSum.packTotal > 0) {
                     hasDetail = true;
-                    const brandName = escapeHtml(getBrandLabel(bKey));
+                    const brandName = getBrandLabel(bKey);
                     listDiv.innerHTML += `
                         <div class="bg-cyan-50/40 p-3 rounded-xl border border-cyan-200 shadow-sm space-y-2">
                             <div class="flex justify-between items-center">
                                 <div class="flex items-center flex-wrap gap-1.5">
-                                    <span class="bg-indigo-100 text-indigo-800 text-xs font-bold px-2 py-0.5 rounded-md"><i class="fas fa-tag mr-1"></i>${brandName}</span>
+                                    <span class="bg-indigo-100 text-indigo-800 text-xs font-bold px-2 py-0.5 rounded-md"><i class="fas fa-tag mr-1"></i>${escapeHtml(brandName)}</span>
                                     <span class="font-bold text-cyan-900 text-sm">Area Transit &amp; Packingan</span>
                                     <span class="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded uppercase border border-amber-200 font-bold">System</span>
                                 </div>
@@ -1865,22 +2009,30 @@
             const id = document.getElementById('prodId').value;
             const sku = document.getElementById('prodSku').value.trim();
             const name = document.getElementById('prodName').value.trim();
-            
+
+            if (!sku || !name) {
+                showToast('Kode SKU dan Nama Produk wajib diisi!', 'warning');
+                return;
+            }
+
             const exist = data.products.find(p => p.sku.toLowerCase() === sku.toLowerCase() && p.id !== id);
             if (exist) { showToast('Kode SKU sudah digunakan!', 'warning'); return; }
 
+            let targetId = id;
             if (id) {
                 const idx = data.products.findIndex(p => p.id === id);
-                data.products[idx].sku = sku;
-                data.products[idx].name = name;
-                pendingOps.products[id] = { action: 'upsert', item: data.products[idx], ts: Date.now() };
+                if (idx !== -1) {
+                    data.products[idx].sku = sku;
+                    data.products[idx].name = name;
+                }
                 showToast('Produk berhasil diperbarui.', 'success');
             } else {
-                const newProd = { id: generateUniqueId('P'), sku, name, single: 0, bundle: 0, total: 0, brandPackingan: {} };
-                data.products.push(newProd);
-                pendingOps.products[newProd.id] = { action: 'upsert', item: newProd, ts: Date.now() };
+                targetId = generateUniqueId('P');
+                data.products.push({ id: targetId, sku, name, single: 0, bundle: 0, total: 0, brandPackingan: {} });
                 showToast('Produk baru berhasil ditambahkan.', 'success');
             }
+
+            recordPendingOp('products', targetId, 'upsert');
             saveData();
             closeModal('productModal');
             renderProducts();
@@ -1899,7 +2051,7 @@
         function deleteProduct(id) {
             showConfirm('Hapus produk ini? Riwayat transaksinya akan tetap ada.', () => {
                 data.products = data.products.filter(x => x.id !== id);
-                pendingOps.products[id] = { action: 'delete', ts: Date.now() };
+                recordPendingOp('products', id, 'delete');
                 saveData();
                 renderProducts();
                 showToast('Produk berhasil dihapus.', 'success');
@@ -1911,28 +2063,28 @@
             const grid = document.getElementById('locationGrid');
             grid.innerHTML = '';
             data.locations.forEach(l => {
-                const isAdmin = currentUser.role === 'admin';
+                const isAdmin = currentUser && currentUser.role === 'admin';
                 const isSystem = l.isSystem;
-                
+
                 let acts = '';
                 if (isAdmin && !isSystem) {
                     acts = `<div class="mt-4 pt-3 border-t border-gray-100 flex justify-end space-x-2">
-                                <button type="button" onclick="event.stopPropagation(); editLocation('${l.id}')" class="text-xs font-medium text-blue-600 hover:bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-200 transition">Edit</button>
-                                <button type="button" onclick="event.stopPropagation(); deleteLocation('${l.id}')" class="text-xs font-medium text-red-600 hover:bg-red-50 px-3 py-1.5 rounded-lg border border-red-200 transition">Hapus</button>
+                                <button type="button" onclick="event.stopPropagation(); editLocation('${escapeHtml(l.id)}')" class="text-xs font-medium text-blue-600 hover:bg-blue-50 px-2.5 py-1.5 rounded-lg border border-blue-200 transition">Edit</button>
+                                <button type="button" onclick="event.stopPropagation(); deleteLocation('${escapeHtml(l.id)}')" class="text-xs font-medium text-red-600 hover:bg-red-50 px-2.5 py-1.5 rounded-lg border border-red-200 transition">Hapus</button>
                             </div>`;
                 }
 
                 const badge = isSystem ? `<span class="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded font-bold uppercase ml-2">System</span>` : '';
 
                 const div = document.createElement('div');
-                div.className = `bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md active:scale-[0.99] transition cursor-pointer relative ${isSystem ? 'bg-gray-50/80' : ''}`;
-                div.setAttribute('onclick', `showLocationDetail('${l.id}')`);
+                div.className = `bg-white p-5 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition cursor-pointer relative ${isSystem ? 'bg-gray-50/80' : ''}`;
+                div.setAttribute('onclick', `showLocationDetail('${escapeHtml(l.id)}')`);
                 div.innerHTML = `
                     <div class="flex items-start justify-between mb-2">
                         <h4 class="font-bold text-gray-800 text-base flex items-center">${escapeHtml(l.name)} ${badge}</h4>
                         <div class="bg-gray-100 text-gray-600 text-xs px-2.5 py-1 rounded-lg font-mono">${escapeHtml(l.code)}</div>
                     </div>
-                    <p class="text-sm text-gray-500 mb-2 min-h-[36px]">${escapeHtml(l.desc) || 'Tidak ada deskripsi'}</p>
+                    <p class="text-sm text-gray-500 mb-2 min-h-[40px]">${escapeHtml(l.desc || 'Tidak ada deskripsi')}</p>
                     ${acts}
                 `;
                 grid.appendChild(div);
@@ -1944,23 +2096,31 @@
             const code = document.getElementById('locCode').value.trim().toUpperCase();
             const name = document.getElementById('locName').value.trim();
             const desc = document.getElementById('locDesc').value.trim();
-            
+
+            if (!code || !name) {
+                showToast('Kode dan Nama Lokasi wajib diisi!', 'warning');
+                return;
+            }
+
             const exist = data.locations.find(x => x.code === code && x.id !== id);
             if (exist) { showToast('Kode Lokasi sudah digunakan!', 'warning'); return; }
 
+            let targetId = id;
             if (id) {
                 const idx = data.locations.findIndex(x => x.id === id);
-                data.locations[idx].code = code;
-                data.locations[idx].name = name;
-                data.locations[idx].desc = desc;
-                pendingOps.locations[id] = { action: 'upsert', item: data.locations[idx], ts: Date.now() };
+                if (idx !== -1) {
+                    data.locations[idx].code = code;
+                    data.locations[idx].name = name;
+                    data.locations[idx].desc = desc;
+                }
                 showToast('Lokasi berhasil diperbarui.', 'success');
             } else {
-                const newLoc = { id: generateUniqueId('L'), code, name, desc, isSystem: false };
-                data.locations.push(newLoc);
-                pendingOps.locations[newLoc.id] = { action: 'upsert', item: newLoc, ts: Date.now() };
+                targetId = generateUniqueId('L');
+                data.locations.push({ id: targetId, code, name, desc, isSystem: false });
                 showToast('Lokasi baru berhasil ditambahkan.', 'success');
             }
+
+            recordPendingOp('locations', targetId, 'upsert');
             saveData();
             closeModal('locationModal');
             renderLocations();
@@ -1982,7 +2142,7 @@
             if (!l || l.isSystem) { showToast('Lokasi sistem tidak dapat dihapus!', 'error'); return; }
             showConfirm('Hapus lokasi penyimpanan ini?', () => {
                 data.locations = data.locations.filter(x => x.id !== id);
-                pendingOps.locations[id] = { action: 'delete', ts: Date.now() };
+                recordPendingOp('locations', id, 'delete');
                 saveData();
                 renderLocations();
                 showToast('Lokasi berhasil dihapus.', 'success');
@@ -1999,7 +2159,7 @@
 
             const listDiv = document.getElementById('detailLocProducts');
             listDiv.innerHTML = '';
-            
+
             let hasStock = false;
             const brandKeys = [...data.brands.map(b => b.id), 'unassigned'];
 
@@ -2026,7 +2186,7 @@
                                     </div>
                                     ${extraTransitInfo}
                                 </div>
-                                <span class="bg-blue-100 text-blue-800 text-xs font-bold px-2.5 py-1 rounded-lg shrink-0">Qty: ${stock}</span>
+                                <span class="bg-blue-100 text-blue-800 text-xs font-bold px-2.5 py-1 rounded-lg">Qty: ${stock}</span>
                             </div>
                         `;
                     }
@@ -2058,8 +2218,8 @@
             }
 
             filtered.forEach(b => {
-                const isAdmin = currentUser.role === 'admin';
-                
+                const isAdmin = currentUser && currentUser.role === 'admin';
+
                 let totalStock = 0;
                 let activeSkuCount = 0;
                 data.products.forEach(p => {
@@ -2072,7 +2232,7 @@
 
                 let totalOut = 0;
                 data.transactions.forEach(t => {
-                    if (t.brandId === b.id && t.type === 'out') totalOut += t.qty;
+                    if (t.brandId === b.id && t.type === 'out') totalOut += (parseInt(t.qty) || 0);
                 });
 
                 let acts = '';
@@ -2080,8 +2240,8 @@
                     acts = `<div class="mt-4 pt-3 border-t border-gray-100 flex justify-between items-center">
                                 <span class="text-xs text-indigo-600 font-semibold"><i class="fas fa-eye mr-1"></i> Lihat Detail</span>
                                 <div class="space-x-1.5">
-                                    <button type="button" onclick="event.stopPropagation(); editBrand('${b.id}')" class="text-xs font-medium text-blue-600 hover:bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-200 transition">Edit</button>
-                                    <button type="button" onclick="event.stopPropagation(); deleteBrand('${b.id}')" class="text-xs font-medium text-red-600 hover:bg-red-50 px-3 py-1.5 rounded-lg border border-red-200 transition">Hapus</button>
+                                    <button type="button" onclick="event.stopPropagation(); editBrand('${escapeHtml(b.id)}')" class="text-xs font-medium text-blue-600 hover:bg-blue-50 px-2.5 py-1.5 rounded-lg border border-blue-200 transition">Edit</button>
+                                    <button type="button" onclick="event.stopPropagation(); deleteBrand('${escapeHtml(b.id)}')" class="text-xs font-medium text-red-600 hover:bg-red-50 px-2.5 py-1.5 rounded-lg border border-red-200 transition">Hapus</button>
                                 </div>
                             </div>`;
                 } else {
@@ -2091,15 +2251,15 @@
                 }
 
                 const div = document.createElement('div');
-                div.className = 'bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md hover:border-indigo-200 active:scale-[0.99] transition cursor-pointer flex flex-col justify-between';
-                div.setAttribute('onclick', `showBrandDetail('${b.id}')`);
+                div.className = 'bg-white p-5 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md hover:border-indigo-200 transition cursor-pointer flex flex-col justify-between';
+                div.setAttribute('onclick', `showBrandDetail('${escapeHtml(b.id)}')`);
                 div.innerHTML = `
                     <div>
                         <div class="flex items-start justify-between mb-2">
                             <h4 class="font-bold text-gray-800 text-base">${escapeHtml(b.name)}</h4>
                             <span class="bg-indigo-50 text-indigo-700 border border-indigo-100 text-xs px-2.5 py-1 rounded-lg font-mono font-bold">${escapeHtml(b.code)}</span>
                         </div>
-                        <p class="text-xs text-gray-500 mb-4 line-clamp-2 min-h-[32px]">${escapeHtml(b.desc) || 'Tidak ada keterangan'}</p>
+                        <p class="text-xs text-gray-500 mb-4 line-clamp-2 min-h-[32px]">${escapeHtml(b.desc || 'Tidak ada keterangan')}</p>
                         
                         <div class="grid grid-cols-3 gap-2 bg-gray-50 p-2.5 rounded-xl border border-gray-100 text-center">
                             <div>
@@ -2128,29 +2288,37 @@
             const name = document.getElementById('brandName').value.trim();
             const desc = document.getElementById('brandDesc').value.trim();
 
+            if (!code || !name) {
+                showToast('Kode dan Nama Brand wajib diisi!', 'warning');
+                return;
+            }
+
             const exist = data.brands.find(x => x.code === code && x.id !== id);
             if (exist) { showToast('Kode Brand sudah digunakan!', 'warning'); return; }
 
+            let targetId = id;
             if (id) {
                 const idx = data.brands.findIndex(x => x.id === id);
-                data.brands[idx].code = code;
-                data.brands[idx].name = name;
-                data.brands[idx].desc = desc;
-                pendingOps.brands[id] = { action: 'upsert', item: data.brands[idx], ts: Date.now() };
+                if (idx !== -1) {
+                    data.brands[idx].code = code;
+                    data.brands[idx].name = name;
+                    data.brands[idx].desc = desc;
+                }
                 showToast('Data Brand berhasil diperbarui.', 'success');
             } else {
-                const newBrand = { id: generateUniqueId('BRD'), code, name, desc };
+                targetId = generateUniqueId('BRD');
+                const newBrand = { id: targetId, code, name, desc };
                 data.brands.push(newBrand);
-                pendingOps.brands[newBrand.id] = { action: 'upsert', item: newBrand, ts: Date.now() };
                 showToast('Brand baru berhasil ditambahkan.', 'success');
-                
+
                 const trxBrandSel = document.getElementById('trxBrand');
                 if (trxBrandSel) {
-                    trxBrandSel.innerHTML = '<option value="">-- Pilih Brand Pemilik --</option>' + data.brands.map(b => `<option value="${b.id}">${escapeHtml(b.code)} - ${escapeHtml(b.name)}</option>`).join('');
+                    trxBrandSel.innerHTML = '<option value="">-- Pilih Brand Pemilik --</option>' + data.brands.map(b => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.code)} - ${escapeHtml(b.name)}</option>`).join('');
                     trxBrandSel.value = newBrand.id;
                 }
             }
 
+            recordPendingOp('brands', targetId, 'upsert');
             saveData();
             closeModal('brandModal');
             renderBrands();
@@ -2170,7 +2338,7 @@
         function deleteBrand(id) {
             showConfirm('Hapus Brand ini? Riwayat transaksi lama tetap tersimpan.', () => {
                 data.brands = data.brands.filter(x => x.id !== id);
-                pendingOps.brands[id] = { action: 'delete', ts: Date.now() };
+                recordPendingOp('brands', id, 'delete');
                 saveData();
                 renderBrands();
                 showToast('Brand berhasil dihapus.', 'success');
@@ -2194,8 +2362,9 @@
             data.transactions.forEach(t => {
                 if (t.brandId === brandId) {
                     relatedProductIds.add(t.productId);
-                    if (t.type === 'in') totalIn += t.qty;
-                    if (t.type === 'out') totalOut += t.qty;
+                    const qty = parseInt(t.qty) || 0;
+                    if (t.type === 'in') totalIn += qty;
+                    if (t.type === 'out') totalOut += qty;
                 }
             });
             data.products.forEach(p => {
@@ -2337,12 +2506,12 @@
                 const d = new Date(t.date);
                 tbody.innerHTML += `
                     <tr class="border-b border-gray-100 hover:bg-gray-50">
-                        <td class="px-3.5 py-2.5 text-xs text-gray-500 whitespace-nowrap">${d.toLocaleDateString('id-ID')} ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}</td>
+                        <td class="px-3.5 py-2.5 text-xs text-gray-500 whitespace-nowrap">${d.toLocaleDateString('id-ID')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}</td>
                         <td class="px-3.5 py-2.5">${badge}</td>
                         <td class="px-3.5 py-2.5 text-xs font-medium text-gray-800">${prod ? `${escapeHtml(prod.sku)} - ${escapeHtml(prod.name)}` : '-'}</td>
                         <td class="px-3.5 py-2.5 text-center font-bold text-gray-800">${t.qty}</td>
                         <td class="px-3.5 py-2.5 text-xs">${flow}</td>
-                        <td class="px-3.5 py-2.5 text-xs italic text-gray-500">${escapeHtml(t.note) || '-'}</td>
+                        <td class="px-3.5 py-2.5 text-xs italic text-gray-500">${escapeHtml(t.note || '-')}</td>
                     </tr>
                 `;
             });
@@ -2353,13 +2522,13 @@
             document.getElementById('trxForm').reset();
             document.getElementById('trxType').value = "";
             handleTrxTypeChange();
-            
+
             const bSel = document.getElementById('trxBrand');
-            bSel.innerHTML = '<option value="">-- Pilih Brand Pemilik --</option>' + data.brands.map(b => `<option value="${b.id}">${escapeHtml(b.code)} - ${escapeHtml(b.name)}</option>`).join('');
+            bSel.innerHTML = '<option value="">-- Pilih Brand Pemilik --</option>' + data.brands.map(b => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.code)} - ${escapeHtml(b.name)}</option>`).join('');
 
             const pSel = document.getElementById('trxProduct');
-            pSel.innerHTML = '<option value="">-- Pilih Produk --</option>' + data.products.map(p => `<option value="${p.id}">${escapeHtml(p.sku)} - ${escapeHtml(p.name)}</option>`).join('');
-            
+            pSel.innerHTML = '<option value="">-- Pilih Produk --</option>' + data.products.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.sku)} - ${escapeHtml(p.name)}</option>`).join('');
+
             document.getElementById('stockInfo').classList.add('hidden');
         }
 
@@ -2377,14 +2546,15 @@
             fromSel.required = false;
             toSel.required = false;
             info.classList.add('hidden');
+            info.dataset.max = "";
 
             const allLocOpts = '<option value="">-- Pilih Lokasi --</option>' +
-                data.locations.map(l => `<option value="${l.id}">${escapeHtml(l.code)} - ${escapeHtml(l.name)}</option>`).join('');
+                data.locations.map(l => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.code)} - ${escapeHtml(l.name)}</option>`).join('');
 
             const inboundLocOpts = '<option value="">-- Pilih Lokasi Rak / Retur --</option>' +
                 data.locations
                     .filter(l => l.id !== 'loc_transit')
-                    .map(l => `<option value="${l.id}">${escapeHtml(l.code)} - ${escapeHtml(l.name)}</option>`)
+                    .map(l => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.code)} - ${escapeHtml(l.name)}</option>`)
                     .join('');
 
             if (t === 'in') {
@@ -2396,7 +2566,7 @@
                 lblFrom.textContent = 'Sumber Pengambilan Stok';
                 fromSel.innerHTML =
                     '<option value="AUTO_TRANSIT_FIRST">Otomatis (Prioritas Lokasi Transit &rarr; Rak Gudang)</option>' +
-                    data.locations.map(l => `<option value="${l.id}">${escapeHtml(l.code)} - ${escapeHtml(l.name)}</option>`).join('');
+                    data.locations.map(l => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.code)} - ${escapeHtml(l.name)}</option>`).join('');
                 fromSel.value = 'AUTO_TRANSIT_FIRST';
                 from.classList.remove('hidden');
                 fromSel.required = true;
@@ -2413,24 +2583,6 @@
             }
         }
 
-        function computeMaxAvailableForSelection(type, brandId, pid, locid) {
-            if (!brandId || !pid) return 0;
-            if (type === 'out') {
-                if (locid === 'AUTO_TRANSIT_FIRST') {
-                    return Math.max(0, getTransitGrossStock(pid, brandId)) + getRackStock(pid, brandId);
-                } else if (locid) {
-                    return locid === 'loc_transit'
-                        ? Math.max(0, getTransitGrossStock(pid, brandId))
-                        : getAvailableStock(pid, locid, brandId);
-                }
-            } else if (type === 'move' && locid) {
-                return locid === 'loc_transit'
-                    ? Math.max(0, getTransitGrossStock(pid, brandId))
-                    : getAvailableStock(pid, locid, brandId);
-            }
-            return 0;
-        }
-
         function updateAvailableStockInfo() {
             const type = document.getElementById('trxType').value;
             const brandId = document.getElementById('trxBrand').value;
@@ -2440,10 +2592,11 @@
 
             if (!brandId || !pid) {
                 info.classList.add('hidden');
+                info.dataset.max = "";
                 return;
             }
 
-            const brandName = escapeHtml(getBrandLabel(brandId));
+            const brandName = getBrandLabel(brandId);
 
             if (type === 'out') {
                 if (locid === 'AUTO_TRANSIT_FIRST') {
@@ -2454,33 +2607,42 @@
 
                     info.innerHTML = `
                         <div class="space-y-1">
-                            <div><i class="fas fa-info-circle mr-1.5"></i> Stok Siap Jual <strong>${brandName}</strong>: <strong>${totalSellable}</strong> (Lokasi Transit: <strong>${transitAvail}</strong> &bull; Rak Gudang: <strong>${rackAvail}</strong>)</div>
+                            <div><i class="fas fa-info-circle mr-1.5"></i> Stok Siap Jual <strong>${escapeHtml(brandName)}</strong>: <strong>${totalSellable}</strong> (Lokasi Transit: <strong>${transitAvail}</strong> &bull; Rak Gudang: <strong>${rackAvail}</strong>)</div>
                             <div class="text-xs opacity-85">Catatan Packingan (${packInfo.total}: ${packInfo.single}S / ${packInfo.bundle}B) tidak berubah; stok Lokasi Transit diprioritaskan terpotong.</div>
                         </div>
                     `;
                     info.classList.remove('hidden');
+                    info.dataset.max = totalSellable;
                     info.className = totalSellable === 0
                         ? "text-sm text-red-600 mt-2 bg-red-50 p-3 rounded-xl border border-red-100"
                         : "text-sm text-blue-700 mt-2 bg-blue-50 p-3 rounded-xl border border-blue-100";
                 } else if (locid) {
-                    const avail = computeMaxAvailableForSelection(type, brandId, pid, locid);
-                    info.innerHTML = `<i class="fas fa-info-circle mr-1.5"></i> Stok <strong>${brandName}</strong> di lokasi ini: <strong>${avail}</strong>`;
+                    const avail = locid === 'loc_transit'
+                        ? Math.max(0, getTransitGrossStock(pid, brandId))
+                        : getAvailableStock(pid, locid, brandId);
+                    info.innerHTML = `<i class="fas fa-info-circle mr-1.5"></i> Stok <strong>${escapeHtml(brandName)}</strong> di lokasi ini: <strong>${avail}</strong>`;
                     info.classList.remove('hidden');
+                    info.dataset.max = avail;
                     info.className = avail === 0
                         ? "text-sm text-red-600 mt-2 bg-red-50 p-3 rounded-xl border border-red-100"
                         : "text-sm text-blue-700 mt-2 bg-blue-50 p-3 rounded-xl border border-blue-100";
                 } else {
                     info.classList.add('hidden');
+                    info.dataset.max = "";
                 }
             } else if (type === 'move' && locid) {
-                const avail = computeMaxAvailableForSelection(type, brandId, pid, locid);
-                info.innerHTML = `<i class="fas fa-info-circle mr-1.5"></i> Stok <strong>${brandName}</strong> di lokasi asal: <strong>${avail}</strong>`;
+                const avail = locid === 'loc_transit'
+                    ? Math.max(0, getTransitGrossStock(pid, brandId))
+                    : getAvailableStock(pid, locid, brandId);
+                info.innerHTML = `<i class="fas fa-info-circle mr-1.5"></i> Stok <strong>${escapeHtml(brandName)}</strong> di lokasi asal: <strong>${avail}</strong>`;
                 info.classList.remove('hidden');
+                info.dataset.max = avail;
                 info.className = avail === 0
                     ? "text-sm text-red-600 mt-2 bg-red-50 p-3 rounded-xl border border-red-100"
                     : "text-sm text-blue-700 mt-2 bg-blue-50 p-3 rounded-xl border border-blue-100";
             } else {
                 info.classList.add('hidden');
+                info.dataset.max = "";
             }
         }
 
@@ -2514,21 +2676,6 @@
                 return;
             }
 
-            if (type === 'in' && !toLoc) {
-                showToast('Silakan pilih lokasi rak tujuan!', 'warning');
-                return;
-            }
-            if (type === 'move') {
-                if (!fromLoc || !toLoc) {
-                    showToast('Lokasi asal dan tujuan wajib dipilih!', 'warning');
-                    return;
-                }
-                if (fromLoc === toLoc) {
-                    showToast('Lokasi asal dan tujuan tidak boleh sama!', 'warning');
-                    return;
-                }
-            }
-
             const submitBtn = document.getElementById('btnSubmitTrx');
             isSubmittingTrx = true;
             if (submitBtn) {
@@ -2537,15 +2684,20 @@
             }
 
             try {
-                // Untuk transaksi keluar/pindah, tarik data server terbaru dulu agar stok user lain ikut terhitung
-                if ((type === 'out' || type === 'move') && navigator.onLine) {
+                // Untuk transaksi Keluar / Pindah, tarik pembaruan transaksi terbaru dari user lain terlebih dahulu
+                if ((type === 'out' || type === 'move') && navigator.onLine && !isSyncing) {
                     await pullFromGoogleSheets(true, false);
                     updateAvailableStockInfo();
                 }
 
                 if (type === 'in') {
-                    const newTrx = {
-                        id: generateUniqueId('TRX'),
+                    if (!toLoc) {
+                        showToast('Silakan pilih lokasi rak tujuan!', 'warning');
+                        return;
+                    }
+                    const trxId = generateUniqueId('TRX');
+                    data.transactions.push({
+                        id: trxId,
                         date: new Date().toISOString(),
                         type: 'in',
                         productId: prod,
@@ -2554,18 +2706,28 @@
                         fromLoc: '',
                         toLoc: toLoc,
                         note: note,
-                        user: currentUser.username
-                    };
-                    data.transactions.push(newTrx);
-                    pendingOps.transactions[newTrx.id] = newTrx;
+                        user: currentUser ? currentUser.username : 'system'
+                    });
+                    recordPendingOp('transactions', trxId, 'upsert');
                 } else if (type === 'move') {
-                    const maxStok = computeMaxAvailableForSelection(type, brandId, prod, fromLoc);
-                    if (qty > maxStok) {
-                        showToast(`Stok Brand Tidak Cukup! Maksimal stok di lokasi asal saat ini hanya: ${maxStok}.`, 'error');
+                    if (!fromLoc || !toLoc) {
+                        showToast('Lokasi asal dan tujuan wajib dipilih!', 'warning');
                         return;
                     }
-                    const newTrx = {
-                        id: generateUniqueId('TRX'),
+                    if (fromLoc === toLoc) {
+                        showToast('Lokasi asal dan tujuan tidak boleh sama!', 'warning');
+                        return;
+                    }
+                    const realAvail = fromLoc === 'loc_transit'
+                        ? Math.max(0, getTransitGrossStock(prod, brandId))
+                        : getAvailableStock(prod, fromLoc, brandId);
+                    if (qty > realAvail) {
+                        showToast(`Stok Brand Tidak Cukup! Maksimal stok di lokasi asal saat ini: ${realAvail}.`, 'error');
+                        return;
+                    }
+                    const trxId = generateUniqueId('TRX');
+                    data.transactions.push({
+                        id: trxId,
                         date: new Date().toISOString(),
                         type: 'move',
                         productId: prod,
@@ -2574,14 +2736,21 @@
                         fromLoc: fromLoc,
                         toLoc: toLoc,
                         note: note,
-                        user: currentUser.username
-                    };
-                    data.transactions.push(newTrx);
-                    pendingOps.transactions[newTrx.id] = newTrx;
+                        user: currentUser ? currentUser.username : 'system'
+                    });
+                    recordPendingOp('transactions', trxId, 'upsert');
                 } else if (type === 'out') {
-                    const maxStok = computeMaxAvailableForSelection(type, brandId, prod, fromLoc);
-                    if (qty > maxStok) {
-                        showToast(`Stok Brand Tidak Cukup! Maksimal stok siap jual saat ini hanya: ${maxStok}.`, 'error');
+                    let realSellable = 0;
+                    if (fromLoc === 'AUTO_TRANSIT_FIRST') {
+                        realSellable = Math.max(0, getTransitGrossStock(prod, brandId)) + getRackStock(prod, brandId);
+                    } else {
+                        realSellable = fromLoc === 'loc_transit'
+                            ? Math.max(0, getTransitGrossStock(prod, brandId))
+                            : getAvailableStock(prod, fromLoc, brandId);
+                    }
+
+                    if (qty > realSellable) {
+                        showToast(`Stok Brand Tidak Cukup! Maksimal stok siap jual saat ini: ${realSellable}.`, 'error');
                         return;
                     }
 
@@ -2594,8 +2763,9 @@
                         const transitAvail = Math.max(0, getTransitGrossStock(prod, brandId));
                         if (transitAvail > 0 && remaining > 0) {
                             const takeTransit = Math.min(transitAvail, remaining);
-                            const t1 = {
-                                id: generateUniqueId('TRX'),
+                            const trxId = generateUniqueId('TRX');
+                            data.transactions.push({
+                                id: trxId,
                                 date: nowIso,
                                 type: 'out',
                                 productId: prod,
@@ -2604,10 +2774,9 @@
                                 fromLoc: 'loc_transit',
                                 toLoc: '',
                                 note: note ? `${note} [Auto: Transit]` : 'Penjualan Keluar [Auto: Transit]',
-                                user: currentUser.username
-                            };
-                            data.transactions.push(t1);
-                            pendingOps.transactions[t1.id] = t1;
+                                user: currentUser ? currentUser.username : 'system'
+                            });
+                            recordPendingOp('transactions', trxId, 'upsert');
                             remaining -= takeTransit;
                         }
 
@@ -2619,8 +2788,9 @@
                                 const rAvail = getAvailableStock(prod, rLoc.id, brandId);
                                 if (rAvail > 0) {
                                     const takeRack = Math.min(rAvail, remaining);
-                                    const t2 = {
-                                        id: generateUniqueId('TRX'),
+                                    const trxId = generateUniqueId('TRX');
+                                    data.transactions.push({
+                                        id: trxId,
                                         date: nowIso,
                                         type: 'out',
                                         productId: prod,
@@ -2629,17 +2799,17 @@
                                         fromLoc: rLoc.id,
                                         toLoc: '',
                                         note: note ? `${note} [Auto: ${rLoc.name}]` : `Penjualan Keluar [Auto: ${rLoc.name}]`,
-                                        user: currentUser.username
-                                    };
-                                    data.transactions.push(t2);
-                                    pendingOps.transactions[t2.id] = t2;
+                                        user: currentUser ? currentUser.username : 'system'
+                                    });
+                                    recordPendingOp('transactions', trxId, 'upsert');
                                     remaining -= takeRack;
                                 }
                             }
                         }
                     } else {
-                        const tOut = {
-                            id: generateUniqueId('TRX'),
+                        const trxId = generateUniqueId('TRX');
+                        data.transactions.push({
+                            id: trxId,
                             date: nowIso,
                             type: 'out',
                             productId: prod,
@@ -2648,10 +2818,9 @@
                             fromLoc: fromLoc,
                             toLoc: '',
                             note: note,
-                            user: currentUser.username
-                        };
-                        data.transactions.push(tOut);
-                        pendingOps.transactions[tOut.id] = tOut;
+                            user: currentUser ? currentUser.username : 'system'
+                        });
+                        recordPendingOp('transactions', trxId, 'upsert');
                     }
                 }
 
@@ -2674,7 +2843,7 @@
 
             if (pBrandSel) {
                 pBrandSel.innerHTML = '<option value="">-- Tanpa Brand (Pilih Brand) --</option>' +
-                    data.brands.map(b => `<option value="${b.id}">${escapeHtml(b.code)} - ${escapeHtml(b.name)}</option>`).join('');
+                    data.brands.map(b => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.code)} - ${escapeHtml(b.name)}</option>`).join('');
                 pBrandSel.value = selectedBrandId;
             }
 
@@ -2688,9 +2857,9 @@
                     noticeEl.innerHTML = `<i class="fas fa-lock mr-2 text-amber-600"></i><span>Pilih <strong>Brand</strong> terlebih dahulu untuk membuka kunci dan mengedit nilai stok packingan.</span>`;
                 } else {
                     const bObj = data.brands.find(x => x.id === selectedBrandId);
-                    const bLabel = bObj ? `${escapeHtml(bObj.code)} - ${escapeHtml(bObj.name)}` : 'Brand Terpilih';
+                    const bLabel = bObj ? `${bObj.code} - ${bObj.name}` : 'Brand Terpilih';
                     noticeEl.className = "mb-3 bg-blue-50 border border-blue-200 text-blue-800 px-4 py-2.5 rounded-xl text-xs font-medium flex items-center";
-                    noticeEl.innerHTML = `<i class="fas fa-unlock-alt mr-2 text-blue-600"></i><span>Mode Edit Aktif untuk Brand: <strong>${bLabel}</strong>. Stok tersedia dihitung dari <strong>Lokasi Transit</strong> (hasil transfer picking dari rak).</span>`;
+                    noticeEl.innerHTML = `<i class="fas fa-unlock-alt mr-2 text-blue-600"></i><span>Mode Edit Aktif untuk Brand: <strong>${escapeHtml(bLabel)}</strong>. Stok tersedia dihitung dari <strong>Lokasi Transit</strong> (hasil transfer picking dari rak).</span>`;
                 }
             }
 
@@ -2736,12 +2905,12 @@
                     ? `<span class="text-xs text-gray-400">-</span>`
                     : `<div class="flex flex-col items-center">
                            <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold ${transitStock > 0 ? 'bg-cyan-50 text-cyan-800 border border-cyan-200' : 'bg-gray-100 text-gray-500'}">${transitStock} pcs</span>
-                           <span id="pack_transit_rem_${p.id}" class="text-[10px] mt-1 font-medium ${realSisaTransit < 0 ? 'text-red-600' : 'text-gray-500'}">Real sisa: ${realSisaTransit}</span>
+                           <span id="pack_transit_rem_${escapeHtml(p.id)}" class="text-[10px] mt-1 font-medium ${realSisaTransit < 0 ? 'text-red-600' : 'text-gray-500'}">Real sisa: ${realSisaTransit}</span>
                        </div>`;
 
                 const inputClass = isLocked
-                    ? "w-full min-w-[68px] text-center border border-gray-200 rounded-lg px-2 py-2 text-base sm:text-sm bg-gray-100 text-gray-400 cursor-not-allowed outline-none"
-                    : "w-full min-w-[68px] text-center border border-gray-300 rounded-lg px-2 py-2 text-base sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white text-gray-800";
+                    ? "w-full text-center border border-gray-200 rounded-lg px-2 py-2 sm:py-1.5 text-base sm:text-sm bg-gray-100 text-gray-400 cursor-not-allowed outline-none"
+                    : "w-full text-center border border-gray-300 rounded-lg px-2 py-2 sm:py-1.5 text-base sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white text-gray-800";
 
                 const totalCellClass = isLocked
                     ? "px-3 sm:px-4 py-3.5 text-center font-bold text-gray-400 bg-gray-50 border-l border-gray-100"
@@ -2750,17 +2919,17 @@
                 const tr = document.createElement('tr');
                 tr.className = 'border-b border-gray-100 hover:bg-blue-50/40 transition';
                 tr.innerHTML = `
-                    <td class="px-4 sm:px-5 py-3.5 font-medium text-gray-800 min-w-[140px]">${escapeHtml(p.sku)}<br><span class="text-xs text-gray-500 font-normal">${escapeHtml(p.name)}</span></td>
-                    <td class="px-3 sm:px-4 py-3.5 text-center" data-transit="${transitStock}" id="pack_transit_cell_${p.id}">
+                    <td class="px-4 sm:px-5 py-3.5 font-medium text-gray-800">${escapeHtml(p.sku)}<br><span class="text-xs text-gray-500 font-normal">${escapeHtml(p.name)}</span></td>
+                    <td class="px-3 sm:px-4 py-3.5 text-center" data-transit="${transitStock}" id="pack_transit_cell_${escapeHtml(p.id)}">
                         ${transitBadgeHtml}
                     </td>
                     <td class="px-3 sm:px-4 py-3.5">
-                        <input type="number" inputmode="numeric" id="pack_single_${p.id}" value="${singleVal}" min="0" ${isLocked ? 'disabled' : ''} class="${inputClass}" oninput="calcTotalPack('${p.id}')">
+                        <input type="number" inputmode="numeric" id="pack_single_${escapeHtml(p.id)}" value="${singleVal}" min="0" ${isLocked ? 'disabled' : ''} class="${inputClass}" oninput="calcTotalPack('${escapeHtml(p.id)}')">
                     </td>
                     <td class="px-3 sm:px-4 py-3.5">
-                        <input type="number" inputmode="numeric" id="pack_bundle_${p.id}" value="${bundleVal}" min="0" ${isLocked ? 'disabled' : ''} class="${inputClass}" oninput="calcTotalPack('${p.id}')">
+                        <input type="number" inputmode="numeric" id="pack_bundle_${escapeHtml(p.id)}" value="${bundleVal}" min="0" ${isLocked ? 'disabled' : ''} class="${inputClass}" oninput="calcTotalPack('${escapeHtml(p.id)}')">
                     </td>
-                    <td class="${totalCellClass}" id="pack_total_${p.id}">
+                    <td class="${totalCellClass}" id="pack_total_${escapeHtml(p.id)}">
                         ${totalVal}
                     </td>
                 `;
@@ -2769,10 +2938,11 @@
         }
 
         function calcTotalPack(id) {
-            const s = parseInt(document.getElementById(`pack_single_${id}`).value) || 0;
-            const b = parseInt(document.getElementById(`pack_bundle_${id}`).value) || 0;
+            const s = parseInt(document.getElementById(`pack_single_${id}`)?.value) || 0;
+            const b = parseInt(document.getElementById(`pack_bundle_${id}`)?.value) || 0;
             const tot = s + b;
-            document.getElementById(`pack_total_${id}`).textContent = tot;
+            const totEl = document.getElementById(`pack_total_${id}`);
+            if (totEl) totEl.textContent = tot;
 
             const transitCell = document.getElementById(`pack_transit_cell_${id}`);
             const remEl = document.getElementById(`pack_transit_rem_${id}`);
@@ -2800,25 +2970,19 @@
                     p.brandPackingan = {};
                 }
 
-                const singleInp = parseInt(document.getElementById(`pack_single_${p.id}`).value) || 0;
-                const bundleInp = parseInt(document.getElementById(`pack_bundle_${p.id}`).value) || 0;
+                const singleInp = parseInt(document.getElementById(`pack_single_${p.id}`)?.value) || 0;
+                const bundleInp = parseInt(document.getElementById(`pack_bundle_${p.id}`)?.value) || 0;
                 const newTotal = singleInp + bundleInp;
 
                 const prev = p.brandPackingan[selectedBrandId];
                 if (!prev || prev.single !== singleInp || prev.bundle !== bundleInp || prev.total !== newTotal) {
                     hasChanges = true;
-                    const packObj = {
+                    p.brandPackingan[selectedBrandId] = {
                         single: singleInp,
                         bundle: bundleInp,
                         total: newTotal
                     };
-                    p.brandPackingan[selectedBrandId] = packObj;
-                    pendingOps.packingan[`${p.id}::${selectedBrandId}`] = {
-                        productId: p.id,
-                        brandId: selectedBrandId,
-                        data: packObj,
-                        ts: Date.now()
-                    };
+                    recordPendingOp('packingan', `${p.id}::${selectedBrandId}`, 'upsert');
                 }
             });
 
@@ -2964,13 +3128,13 @@
             const fBrand = document.getElementById('filterHistoryBrand');
             const currentBrandFilter = fBrand.value;
             fBrand.innerHTML = '<option value="">Semua Brand</option><option value="unassigned">Tanpa Brand</option>' + 
-                data.brands.map(b => `<option value="${b.id}">${escapeHtml(b.code)} - ${escapeHtml(b.name)}</option>`).join('');
+                data.brands.map(b => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.code)} - ${escapeHtml(b.name)}</option>`).join('');
             fBrand.value = currentBrandFilter;
 
             const fProd = document.getElementById('filterHistoryProduct');
             const currentProdFilter = fProd.value;
             fProd.innerHTML = '<option value="">Semua Produk</option>' + 
-                data.products.map(p => `<option value="${p.id}">${escapeHtml(p.sku)} - ${escapeHtml(p.name)}</option>`).join('');
+                data.products.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.sku)} - ${escapeHtml(p.name)}</option>`).join('');
             fProd.value = currentProdFilter;
 
             const sorted = getFilteredHistoryTransactions();
@@ -2979,9 +3143,10 @@
             let sumOut = 0;
             let sumMove = 0;
             sorted.forEach(t => {
-                if (t.type === 'in') sumIn += t.qty;
-                else if (t.type === 'out') sumOut += t.qty;
-                else if (t.type === 'move') sumMove += t.qty;
+                const qty = parseInt(t.qty) || 0;
+                if (t.type === 'in') sumIn += qty;
+                else if (t.type === 'out') sumOut += qty;
+                else if (t.type === 'move') sumMove += qty;
             });
 
             document.getElementById('histSummaryCount').textContent = `${sorted.length} Trx`;
@@ -2991,7 +3156,7 @@
 
             const tbody = document.getElementById('historyTableBody');
             tbody.innerHTML = '';
-            
+
             if (sorted.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="8" class="px-5 py-8 text-center text-gray-400 italic">Tidak ada riwayat transaksi sesuai filter &amp; rentang tanggal yang dipilih.</td></tr>`;
                 return;
@@ -3001,8 +3166,8 @@
                 const prod = data.products.find(x => x.id === t.productId);
                 const fromL = data.locations.find(x => x.id === t.fromLoc);
                 const toL = data.locations.find(x => x.id === t.toLoc);
-                const brandLabel = escapeHtml(getBrandLabel(t.brandId));
-                
+                const brandLabel = getBrandLabel(t.brandId);
+
                 let badge = '';
                 let flow = '';
                 if (t.type === 'in') { 
@@ -3026,14 +3191,14 @@
                 const tr = document.createElement('tr');
                 tr.className = 'border-b border-gray-100 hover:bg-gray-50';
                 tr.innerHTML = `
-                    <td class="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">${d.toLocaleDateString('id-ID')} ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}</td>
+                    <td class="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">${d.toLocaleDateString('id-ID')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}</td>
                     <td class="px-4 py-3">${badge}</td>
-                    <td class="px-4 py-3 whitespace-nowrap"><span class="bg-indigo-50 text-indigo-700 border border-indigo-100 px-2 py-0.5 rounded text-xs font-semibold">${brandLabel}</span></td>
-                    <td class="px-4 py-3 font-medium text-gray-800 min-w-[140px]">${prodHtml}</td>
+                    <td class="px-4 py-3"><span class="bg-indigo-50 text-indigo-700 border border-indigo-100 px-2 py-0.5 rounded text-xs font-semibold">${escapeHtml(brandLabel)}</span></td>
+                    <td class="px-4 py-3 font-medium text-gray-800">${prodHtml}</td>
                     <td class="px-4 py-3 text-center font-bold text-gray-800">${t.qty}</td>
-                    <td class="px-4 py-3 text-sm whitespace-nowrap">${flow}</td>
+                    <td class="px-4 py-3 text-sm">${flow}</td>
                     <td class="px-4 py-3 text-xs">${escapeHtml(t.user)}</td>
-                    <td class="px-4 py-3 text-xs italic text-gray-500 min-w-[140px]">${escapeHtml(t.note) || '-'}</td>
+                    <td class="px-4 py-3 text-xs italic text-gray-500">${escapeHtml(t.note || '-')}</td>
                 `;
                 tbody.appendChild(tr);
             });
@@ -3088,6 +3253,7 @@
                 const fromL = data.locations.find(x => x.id === t.fromLoc);
                 const toL = data.locations.find(x => x.id === t.toLoc);
                 const d = new Date(t.date);
+                const qty = parseInt(t.qty) || 0;
 
                 const tanggalStr = formatLocalDateInput(d);
                 const jamStr = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
@@ -3095,13 +3261,13 @@
                 let jenisStr = 'Lainnya';
                 if (t.type === 'in') {
                     jenisStr = 'Barang Masuk (Inbound)';
-                    totalIn += t.qty;
+                    totalIn += qty;
                 } else if (t.type === 'out') {
                     jenisStr = 'Barang Keluar (Outbound)';
-                    totalOut += t.qty;
+                    totalOut += qty;
                 } else if (t.type === 'move') {
                     jenisStr = 'Pindah Lokasi (Move)';
-                    totalMove += t.qty;
+                    totalMove += qty;
                 }
 
                 const brandCode = brandObj ? brandObj.code : (t.brandId === 'unassigned' || !t.brandId ? '-' : 'DEL');
@@ -3121,9 +3287,9 @@
                         moveQty: 0
                     };
                 }
-                if (t.type === 'in') recapMap[rKey].inQty += t.qty;
-                else if (t.type === 'out') recapMap[rKey].outQty += t.qty;
-                else if (t.type === 'move') recapMap[rKey].moveQty += t.qty;
+                if (t.type === 'in') recapMap[rKey].inQty += qty;
+                else if (t.type === 'out') recapMap[rKey].outQty += qty;
+                else if (t.type === 'move') recapMap[rKey].moveQty += qty;
 
                 return [
                     index + 1,
@@ -3135,7 +3301,7 @@
                     brandName,
                     sku,
                     prodName,
-                    Number(t.qty) || 0,
+                    qty,
                     fromL ? fromL.code : '-',
                     fromL ? fromL.name : '-',
                     toL ? toL.code : '-',
@@ -3196,9 +3362,22 @@
 
             const ws1 = XLSX.utils.aoa_to_sheet(sheet1Aoa);
             ws1['!cols'] = [
-                { wch: 5 }, { wch: 24 }, { wch: 13 }, { wch: 10 }, { wch: 24 },
-                { wch: 14 }, { wch: 22 }, { wch: 18 }, { wch: 32 }, { wch: 10 },
-                { wch: 16 }, { wch: 20 }, { wch: 18 }, { wch: 20 }, { wch: 14 }, { wch: 30 }
+                { wch: 5 },
+                { wch: 24 },
+                { wch: 13 },
+                { wch: 10 },
+                { wch: 24 },
+                { wch: 14 },
+                { wch: 22 },
+                { wch: 18 },
+                { wch: 32 },
+                { wch: 10 },
+                { wch: 16 },
+                { wch: 20 },
+                { wch: 18 },
+                { wch: 20 },
+                { wch: 14 },
+                { wch: 30 }
             ];
             XLSX.utils.book_append_sheet(wb, ws1, 'Riwayat Transaksi');
 
@@ -3238,8 +3417,15 @@
 
             const ws2 = XLSX.utils.aoa_to_sheet(sheet2Aoa);
             ws2['!cols'] = [
-                { wch: 5 }, { wch: 14 }, { wch: 22 }, { wch: 18 }, { wch: 32 },
-                { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 22 }
+                { wch: 5 },
+                { wch: 14 },
+                { wch: 22 },
+                { wch: 18 },
+                { wch: 32 },
+                { wch: 14 },
+                { wch: 14 },
+                { wch: 14 },
+                { wch: 22 }
             ];
             XLSX.utils.book_append_sheet(wb, ws2, 'Rekap Per Produk');
 
@@ -3258,8 +3444,8 @@
                     <td class="px-5 py-3.5 font-medium text-gray-800">${escapeHtml(u.username)}</td>
                     <td class="px-5 py-3.5"><span class="${u.role === 'admin' ? 'bg-purple-100 text-purple-800' : 'bg-gray-100 text-gray-800'} px-2.5 py-1 rounded-lg text-xs font-bold uppercase">${escapeHtml(u.role)}</span></td>
                     <td class="px-5 py-3.5 text-center">
-                        <button type="button" onclick="editUser('${u.id}')" class="text-blue-500 hover:text-blue-700 p-2 mr-1"><i class="fas fa-edit"></i></button>
-                        ${u.username !== currentUser.username ? `<button type="button" onclick="deleteUser('${u.id}')" class="text-red-500 hover:text-red-700 p-2"><i class="fas fa-trash"></i></button>` : ''}
+                        <button type="button" onclick="editUser('${escapeHtml(u.id)}')" class="text-blue-500 hover:text-blue-700 p-1.5 mr-1"><i class="fas fa-edit"></i></button>
+                        ${currentUser && u.username !== currentUser.username ? `<button type="button" onclick="deleteUser('${escapeHtml(u.id)}')" class="text-red-500 hover:text-red-700 p-1.5"><i class="fas fa-trash"></i></button>` : ''}
                     </td>
                 `;
                 tbody.appendChild(tr);
@@ -3271,23 +3457,31 @@
             const u = document.getElementById('userUsername').value.trim();
             const p = document.getElementById('userPassword').value;
             const r = document.getElementById('userRole').value;
-            
+
+            if (!u || !p) {
+                showToast('Username dan Password wajib diisi!', 'warning');
+                return;
+            }
+
             const exist = data.users.find(x => x.username === u && x.id !== id);
             if (exist) { showToast('Username sudah dipakai!', 'warning'); return; }
 
+            let targetId = id;
             if (id) {
                 const idx = data.users.findIndex(x => x.id === id);
-                data.users[idx].username = u;
-                data.users[idx].password = p;
-                data.users[idx].role = r;
-                pendingOps.users[id] = { action: 'upsert', item: data.users[idx], ts: Date.now() };
+                if (idx !== -1) {
+                    data.users[idx].username = u;
+                    data.users[idx].password = p;
+                    data.users[idx].role = r;
+                }
                 showToast('Data user diperbarui.', 'success');
             } else {
-                const newUser = { id: generateUniqueId('U'), username: u, password: p, role: r };
-                data.users.push(newUser);
-                pendingOps.users[newUser.id] = { action: 'upsert', item: newUser, ts: Date.now() };
+                targetId = generateUniqueId('U');
+                data.users.push({ id: targetId, username: u, password: p, role: r });
                 showToast('User baru ditambahkan.', 'success');
             }
+
+            recordPendingOp('users', targetId, 'upsert');
             saveData();
             closeModal('userModal');
             renderUsers();
@@ -3307,7 +3501,7 @@
         function deleteUser(id) {
             showConfirm('Hapus akun pengguna ini?', () => {
                 data.users = data.users.filter(x => x.id !== id);
-                pendingOps.users[id] = { action: 'delete', ts: Date.now() };
+                recordPendingOp('users', id, 'delete');
                 saveData();
                 renderUsers();
                 showToast('User berhasil dihapus.', 'success');
