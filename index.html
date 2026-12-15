@@ -2,8 +2,12 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>WMS App Mobile & Desktop</title>
+    <!-- Viewport dengan viewport-fit=cover agar area poni (notch) & bar navigasi HP terbaca penuh -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+    <meta name="theme-color" content="#111827">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>WMS Pro - Mobile & Desktop</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Chart.js untuk Grafik Dashboard -->
@@ -14,15 +18,43 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <!-- Google Font: Inter -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* Perbaikan tinggi layar dinamis (100dvh) agar tidak terpotong address bar & navbar HP */
+        html, body {
+            height: 100%;
+            height: 100dvh;
+            overscroll-behavior-y: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .app-shell {
+            height: 100vh;
+            height: 100dvh;
+            padding-top: env(safe-area-inset-top, 0px);
+        }
+        .safe-bottom-nav {
+            padding-bottom: max(0.35rem, env(safe-area-inset-bottom, 0px));
+        }
+        .safe-sidebar-bottom {
+            padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+        }
+        /* Hilangkan delay tap 300ms di perangkat layar sentuh */
+        button, a, input, select, textarea, [onclick] {
+            touch-action: manipulation;
+        }
+        /* Smooth momentum scroll pada mobile */
+        .mobile-scroll {
+            -webkit-overflow-scrolling: touch;
+        }
+    </style>
 </head>
-<body class="h-screen flex overflow-hidden bg-gray-100 font-['Inter',sans-serif] text-gray-800">
+<body class="app-shell flex overflow-hidden bg-gray-100 font-['Inter',sans-serif] text-gray-800 select-none sm:select-auto">
 
     <!-- TOAST NOTIFICATION CONTAINER -->
-    <div id="toastContainer" class="fixed top-4 right-4 z-[120] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+    <div id="toastContainer" class="fixed top-3 right-3 left-3 sm:left-auto sm:top-4 sm:right-4 z-[130] flex flex-col gap-2 sm:max-w-sm pointer-events-none"></div>
 
     <!-- CUSTOM CONFIRMATION MODAL -->
-    <div id="confirmModal" class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm hidden items-center justify-center z-[110] p-4">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden transform transition-all">
+    <div id="confirmModal" class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm hidden items-center justify-center z-[120] p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden transform transition-all my-auto">
             <div class="p-5">
                 <div class="flex items-center space-x-3 mb-3">
                     <div class="w-10 h-10 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
@@ -33,15 +65,15 @@
                 <p class="text-sm text-gray-600 leading-relaxed" id="confirmMessage">Apakah Anda yakin ingin melanjutkan?</p>
             </div>
             <div class="px-5 py-3 bg-gray-50 flex justify-end space-x-2 border-t border-gray-100">
-                <button type="button" id="confirmCancelBtn" class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-100 transition">Batal</button>
-                <button type="button" id="confirmOkBtn" class="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-xl hover:bg-red-700 transition shadow-sm">Ya, Lanjutkan</button>
+                <button type="button" id="confirmCancelBtn" class="px-4 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-100 active:scale-95 transition">Batal</button>
+                <button type="button" id="confirmOkBtn" class="px-4 py-2.5 text-sm font-medium text-white bg-red-600 rounded-xl hover:bg-red-700 active:scale-95 transition shadow-sm">Ya, Lanjutkan</button>
             </div>
         </div>
     </div>
 
-    <!-- LOGIN SCREEN -->
-    <div id="loginScreen" class="fixed inset-0 bg-gray-900/95 flex items-center justify-center z-[100] p-4">
-        <div class="bg-white p-8 rounded-2xl shadow-2xl w-full max-w-sm">
+    <!-- LOGIN SCREEN (Scrollable agar aman saat keyboard HP muncul) -->
+    <div id="loginScreen" class="fixed inset-0 bg-gray-900/95 flex items-center justify-center z-[100] p-4 overflow-y-auto mobile-scroll">
+        <div class="bg-white p-6 sm:p-8 rounded-2xl shadow-2xl w-full max-w-sm my-auto">
             <div class="text-center mb-6">
                 <div class="w-16 h-16 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-inner">
                     <i class="fas fa-boxes text-3xl"></i>
@@ -52,48 +84,48 @@
             <div class="space-y-4">
                 <div>
                     <label class="block text-sm font-medium text-gray-700">Username</label>
-                    <input type="text" id="loginUser" placeholder="Masukkan username" class="mt-1 block w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition" onkeypress="if(event.key === 'Enter') doLogin()">
+                    <input type="text" id="loginUser" autocomplete="username" placeholder="Masukkan username" class="mt-1 block w-full px-4 py-3 text-base sm:text-sm border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition" onkeypress="if(event.key === 'Enter') doLogin()">
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700">Password</label>
-                    <input type="password" id="loginPass" placeholder="••••••••" class="mt-1 block w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition" onkeypress="if(event.key === 'Enter') doLogin()">
+                    <input type="password" id="loginPass" autocomplete="current-password" placeholder="••••••••" class="mt-1 block w-full px-4 py-3 text-base sm:text-sm border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition" onkeypress="if(event.key === 'Enter') doLogin()">
                 </div>
-                <button type="button" onclick="doLogin()" class="w-full bg-blue-600 text-white py-2.5 rounded-xl hover:bg-blue-700 active:scale-[0.99] transition font-semibold shadow-md shadow-blue-600/20">Login</button>
+                <button type="button" onclick="doLogin()" class="w-full bg-blue-600 text-white py-3 rounded-xl hover:bg-blue-700 active:scale-[0.98] transition font-semibold shadow-md shadow-blue-600/20">Login</button>
                 <p id="loginError" class="text-red-500 text-sm text-center hidden bg-red-50 py-2 rounded-lg border border-red-100">Username atau Password salah!</p>
             </div>
         </div>
     </div>
 
     <!-- MOBILE OVERLAY -->
-    <div id="sidebarOverlay" class="hidden fixed inset-0 bg-black/50 z-40 md:hidden transition-opacity" onclick="toggleSidebar(true)"></div>
+    <div id="sidebarOverlay" class="hidden fixed inset-0 bg-black/50 backdrop-blur-[1px] z-40 md:hidden transition-opacity" onclick="toggleSidebar(true)"></div>
 
-    <!-- SIDEBAR -->
-    <aside id="sidebar" class="fixed md:static inset-y-0 left-0 z-50 w-64 bg-gray-900 text-white flex flex-col h-full shadow-xl shrink-0 transform -translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out">
-        <div class="p-5 flex items-center justify-between border-b border-gray-800">
+    <!-- SIDEBAR / MOBILE DRAWER -->
+    <aside id="sidebar" class="fixed md:static inset-y-0 left-0 z-50 w-72 md:w-64 bg-gray-900 text-white flex flex-col h-full shadow-2xl md:shadow-xl shrink-0 transform -translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out">
+        <div class="p-5 flex items-center justify-between border-b border-gray-800 shrink-0">
             <div class="flex items-center space-x-2.5 text-xl font-bold">
                 <i class="fas fa-boxes text-blue-400"></i>
                 <span>WMS Pro</span>
             </div>
-            <button type="button" class="md:hidden text-gray-400 hover:text-white p-1" onclick="toggleSidebar(true)">
+            <button type="button" class="md:hidden text-gray-400 hover:text-white p-2 rounded-lg active:bg-gray-800" onclick="toggleSidebar(true)" aria-label="Tutup Menu">
                 <i class="fas fa-times text-lg"></i>
             </button>
         </div>
         
-        <div class="flex-1 overflow-y-auto py-4">
+        <div class="flex-1 min-h-0 overflow-y-auto mobile-scroll py-3">
             <nav class="space-y-1 px-3">
-                <a href="#" onclick="event.preventDefault(); navigate('dashboard')" class="menu-item flex items-center px-4 py-3 rounded-xl hover:bg-gray-800 transition text-sm font-medium" data-target="dashboard"><i class="fas fa-home w-6 text-gray-400"></i> Dashboard</a>
-                <a href="#" onclick="event.preventDefault(); navigate('locations')" class="menu-item flex items-center px-4 py-3 rounded-xl hover:bg-gray-800 transition text-sm font-medium" data-target="locations"><i class="fas fa-warehouse w-6 text-gray-400"></i> Lokasi Gudang</a>
-                <a href="#" onclick="event.preventDefault(); navigate('brands')" class="menu-item flex items-center px-4 py-3 rounded-xl hover:bg-gray-800 transition text-sm font-medium" data-target="brands"><i class="fas fa-tags w-6 text-gray-400"></i> List Brand</a>
-                <a href="#" onclick="event.preventDefault(); navigate('products')" class="menu-item flex items-center px-4 py-3 rounded-xl hover:bg-gray-800 transition text-sm font-medium" data-target="products"><i class="fas fa-box w-6 text-gray-400"></i> Data Product</a>
-                <a href="#" onclick="event.preventDefault(); navigate('transactions')" class="menu-item flex items-center px-4 py-3 rounded-xl hover:bg-gray-800 transition text-sm font-medium" data-target="transactions"><i class="fas fa-exchange-alt w-6 text-gray-400"></i> Transaksi</a>
-                <a href="#" onclick="event.preventDefault(); navigate('packingan')" class="menu-item flex items-center px-4 py-3 rounded-xl hover:bg-gray-800 transition text-sm font-medium" data-target="packingan"><i class="fas fa-box-open w-6 text-gray-400"></i> Packingan</a>
-                <a href="#" onclick="event.preventDefault(); navigate('history')" class="menu-item flex items-center px-4 py-3 rounded-xl hover:bg-gray-800 transition text-sm font-medium" data-target="history"><i class="fas fa-history w-6 text-gray-400"></i> History / Riwayat</a>
-                <a href="#" onclick="event.preventDefault(); navigate('users')" id="menuUsers" class="menu-item flex items-center px-4 py-3 rounded-xl hover:bg-gray-800 transition text-sm font-medium hidden" data-target="users"><i class="fas fa-users w-6 text-gray-400"></i> Manajemen User</a>
+                <a href="#" onclick="event.preventDefault(); navigate('dashboard')" class="menu-item flex items-center px-4 py-3 rounded-xl hover:bg-gray-800 active:bg-gray-800 transition text-sm font-medium" data-target="dashboard"><i class="fas fa-home w-6 text-gray-400"></i> Dashboard</a>
+                <a href="#" onclick="event.preventDefault(); navigate('locations')" class="menu-item flex items-center px-4 py-3 rounded-xl hover:bg-gray-800 active:bg-gray-800 transition text-sm font-medium" data-target="locations"><i class="fas fa-warehouse w-6 text-gray-400"></i> Lokasi Gudang</a>
+                <a href="#" onclick="event.preventDefault(); navigate('brands')" class="menu-item flex items-center px-4 py-3 rounded-xl hover:bg-gray-800 active:bg-gray-800 transition text-sm font-medium" data-target="brands"><i class="fas fa-tags w-6 text-gray-400"></i> List Brand</a>
+                <a href="#" onclick="event.preventDefault(); navigate('products')" class="menu-item flex items-center px-4 py-3 rounded-xl hover:bg-gray-800 active:bg-gray-800 transition text-sm font-medium" data-target="products"><i class="fas fa-box w-6 text-gray-400"></i> Data Product</a>
+                <a href="#" onclick="event.preventDefault(); navigate('transactions')" class="menu-item flex items-center px-4 py-3 rounded-xl hover:bg-gray-800 active:bg-gray-800 transition text-sm font-medium" data-target="transactions"><i class="fas fa-exchange-alt w-6 text-gray-400"></i> Transaksi</a>
+                <a href="#" onclick="event.preventDefault(); navigate('packingan')" class="menu-item flex items-center px-4 py-3 rounded-xl hover:bg-gray-800 active:bg-gray-800 transition text-sm font-medium" data-target="packingan"><i class="fas fa-box-open w-6 text-gray-400"></i> Packingan</a>
+                <a href="#" onclick="event.preventDefault(); navigate('history')" class="menu-item flex items-center px-4 py-3 rounded-xl hover:bg-gray-800 active:bg-gray-800 transition text-sm font-medium" data-target="history"><i class="fas fa-history w-6 text-gray-400"></i> History / Riwayat</a>
+                <a href="#" onclick="event.preventDefault(); navigate('users')" id="menuUsers" class="menu-item flex items-center px-4 py-3 rounded-xl hover:bg-gray-800 active:bg-gray-800 transition text-sm font-medium hidden" data-target="users"><i class="fas fa-users w-6 text-gray-400"></i> Manajemen User</a>
             </nav>
         </div>
         
-        <div class="p-4 border-t border-gray-800">
-            <div class="flex items-center justify-between mb-4">
+        <div class="p-4 border-t border-gray-800 shrink-0 safe-sidebar-bottom">
+            <div class="flex items-center justify-between mb-3">
                 <div class="flex items-center space-x-3">
                     <div class="w-9 h-9 rounded-full bg-blue-600 flex items-center justify-center text-sm font-bold shadow" id="userInitial">A</div>
                     <div class="text-sm">
@@ -102,98 +134,110 @@
                     </div>
                 </div>
             </div>
-            <button type="button" onclick="doLogout()" class="w-full bg-red-600 hover:bg-red-700 text-white py-2.5 rounded-xl text-sm font-medium transition flex items-center justify-center shadow">
+            <button type="button" onclick="doLogout()" class="w-full bg-red-600 hover:bg-red-700 active:scale-[0.98] text-white py-2.5 rounded-xl text-sm font-medium transition flex items-center justify-center shadow">
                 <i class="fas fa-sign-out-alt mr-2"></i> Logout
             </button>
         </div>
     </aside>
 
-    <!-- MAIN CONTENT -->
-    <div class="flex-1 flex flex-col h-full overflow-hidden w-full relative">
+    <!-- MAIN CONTENT SHELL (min-h-0 wajib pada flex-col agar tidak terpotong di HP) -->
+    <div class="flex-1 flex flex-col h-full min-h-0 overflow-hidden w-full relative">
         
         <!-- HEADER -->
-        <header class="bg-white shadow-sm border-b border-gray-200 z-10 px-4 py-3.5 flex justify-between items-center shrink-0">
-            <div class="flex items-center">
-                <button type="button" class="md:hidden mr-3 p-2 rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-900 focus:outline-none" onclick="toggleSidebar()">
-                    <i class="fas fa-bars text-xl"></i>
+        <header class="bg-white shadow-sm border-b border-gray-200 z-20 px-3.5 sm:px-5 py-2.5 sm:py-3.5 flex justify-between items-center shrink-0">
+            <div class="flex items-center min-w-0">
+                <button type="button" class="md:hidden mr-2.5 p-2 rounded-xl text-gray-600 hover:bg-gray-100 active:bg-gray-200 focus:outline-none shrink-0" onclick="toggleSidebar()" aria-label="Buka Menu">
+                    <i class="fas fa-bars text-lg"></i>
                 </button>
-                <h1 id="pageTitle" class="text-lg sm:text-xl font-bold text-gray-800">Dashboard</h1>
+                <h1 id="pageTitle" class="text-base sm:text-xl font-bold text-gray-800 truncate">Dashboard</h1>
             </div>
-            <div class="flex items-center space-x-2">
-                <button type="button" onclick="pullFromGoogleSheets()" class="text-gray-600 hover:text-blue-600 bg-gray-100 hover:bg-blue-50 px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center" title="Tarik Data Terbaru dari Database">
-                    <i class="fas fa-download mr-1.5"></i> <span class="hidden sm:inline">Tarik Data</span>
+            <div class="flex items-center space-x-1.5 sm:space-x-2 shrink-0">
+                <button type="button" onclick="pullFromGoogleSheets(false, true)" class="text-gray-600 hover:text-blue-600 bg-gray-100 hover:bg-blue-50 active:scale-95 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center" title="Sinkronkan Data Terbaru dari Database">
+                    <i class="fas fa-sync-alt mr-1 sm:mr-1.5"></i> <span class="hidden sm:inline">Sinkron</span>
                 </button>
-                <div id="syncStatus" class="text-xs font-semibold px-3 py-1.5 rounded-full bg-gray-100 text-gray-500 flex items-center">
-                    <i class="fas fa-cloud text-gray-400 mr-1.5"></i> Terhubung
-                </div>
+                <button type="button" onclick="openModal('multiUserInfoModal')" id="syncStatus" class="text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-full bg-gray-100 text-gray-600 flex items-center hover:ring-2 hover:ring-blue-200 transition" title="Klik untuk melihat status keamanan Multi-User">
+                    <i class="fas fa-shield-alt text-emerald-500 mr-1 sm:mr-1.5"></i> Multi-User Aktif
+                </button>
             </div>
         </header>
 
-        <!-- VIEWS WRAPPER -->
-        <main class="flex-1 overflow-x-hidden overflow-y-auto bg-gray-100 p-4 md:p-6" id="mainContent">
+        <!-- VIEWS WRAPPER (pb-24 md:pb-6 memastikan konten terbawah tidak ketutup navbar HP) -->
+        <main class="flex-1 min-h-0 overflow-x-hidden overflow-y-auto mobile-scroll bg-gray-100 p-3.5 sm:p-5 md:p-6 pb-24 md:pb-6" id="mainContent">
             
             <!-- DASHBOARD VIEW -->
             <div id="view-dashboard" class="view-section">
                 <!-- Summary Cards -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-                    <div class="bg-white rounded-2xl shadow-sm p-5 border-l-4 border-blue-500 flex items-center justify-between">
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5 sm:mb-6">
+                    <div class="bg-white rounded-2xl shadow-sm p-4 sm:p-5 border-l-4 border-blue-500 flex items-center justify-between">
                         <div>
-                            <p class="text-xs font-medium uppercase tracking-wider text-gray-500 mb-1">Total Produk</p>
-                            <h3 class="text-2xl font-extrabold text-gray-800" id="dashTotalProd">0</h3>
+                            <p class="text-[11px] sm:text-xs font-medium uppercase tracking-wider text-gray-500 mb-1">Total Produk</p>
+                            <h3 class="text-xl sm:text-2xl font-extrabold text-gray-800" id="dashTotalProd">0</h3>
                         </div>
-                        <div class="w-11 h-11 rounded-xl bg-blue-100 flex items-center justify-center text-blue-600">
-                            <i class="fas fa-box text-lg"></i>
+                        <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-blue-100 flex items-center justify-center text-blue-600 shrink-0">
+                            <i class="fas fa-box text-base sm:text-lg"></i>
                         </div>
                     </div>
-                    <div class="bg-white rounded-2xl shadow-sm p-5 border-l-4 border-green-500 flex items-center justify-between">
+                    <div class="bg-white rounded-2xl shadow-sm p-4 sm:p-5 border-l-4 border-green-500 flex items-center justify-between">
                         <div>
-                            <p class="text-xs font-medium uppercase tracking-wider text-gray-500 mb-1">Barang Masuk (Bulan Ini)</p>
-                            <h3 class="text-2xl font-extrabold text-gray-800" id="dashTotalIn">0</h3>
+                            <p class="text-[11px] sm:text-xs font-medium uppercase tracking-wider text-gray-500 mb-1">Masuk (Bulan Ini)</p>
+                            <h3 class="text-xl sm:text-2xl font-extrabold text-gray-800" id="dashTotalIn">0</h3>
                         </div>
-                        <div class="w-11 h-11 rounded-xl bg-green-100 flex items-center justify-center text-green-600">
-                            <i class="fas fa-arrow-down text-lg"></i>
+                        <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-green-100 flex items-center justify-center text-green-600 shrink-0">
+                            <i class="fas fa-arrow-down text-base sm:text-lg"></i>
                         </div>
                     </div>
-                    <div class="bg-white rounded-2xl shadow-sm p-5 border-l-4 border-red-500 flex items-center justify-between">
+                    <div class="bg-white rounded-2xl shadow-sm p-4 sm:p-5 border-l-4 border-red-500 flex items-center justify-between">
                         <div>
-                            <p class="text-xs font-medium uppercase tracking-wider text-gray-500 mb-1">Barang Keluar (Bulan Ini)</p>
-                            <h3 class="text-2xl font-extrabold text-gray-800" id="dashTotalOut">0</h3>
+                            <p class="text-[11px] sm:text-xs font-medium uppercase tracking-wider text-gray-500 mb-1">Keluar (Bulan Ini)</p>
+                            <h3 class="text-xl sm:text-2xl font-extrabold text-gray-800" id="dashTotalOut">0</h3>
                         </div>
-                        <div class="w-11 h-11 rounded-xl bg-red-100 flex items-center justify-center text-red-600">
-                            <i class="fas fa-arrow-up text-lg"></i>
+                        <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-red-100 flex items-center justify-center text-red-600 shrink-0">
+                            <i class="fas fa-arrow-up text-base sm:text-lg"></i>
                         </div>
                     </div>
-                    <div class="bg-white rounded-2xl shadow-sm p-5 border-l-4 border-purple-500 flex items-center justify-between">
+                    <div class="bg-white rounded-2xl shadow-sm p-4 sm:p-5 border-l-4 border-purple-500 flex items-center justify-between">
                         <div>
-                            <p class="text-xs font-medium uppercase tracking-wider text-gray-500 mb-1">Total Lokasi</p>
-                            <h3 class="text-2xl font-extrabold text-gray-800" id="dashTotalLoc">0</h3>
+                            <p class="text-[11px] sm:text-xs font-medium uppercase tracking-wider text-gray-500 mb-1">Total Lokasi</p>
+                            <h3 class="text-xl sm:text-2xl font-extrabold text-gray-800" id="dashTotalLoc">0</h3>
                         </div>
-                        <div class="w-11 h-11 rounded-xl bg-purple-100 flex items-center justify-center text-purple-600">
-                            <i class="fas fa-warehouse text-lg"></i>
+                        <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-purple-100 flex items-center justify-center text-purple-600 shrink-0">
+                            <i class="fas fa-warehouse text-base sm:text-lg"></i>
                         </div>
                     </div>
                 </div>
+
+                <!-- Quick Mobile Shortcut Cards -->
+                <div class="grid grid-cols-2 sm:hidden gap-2.5 mb-5">
+                    <button type="button" onclick="navigate('locations')" class="bg-white p-3.5 rounded-2xl shadow-sm border border-gray-100 flex items-center space-x-3 active:scale-[0.98] transition">
+                        <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0"><i class="fas fa-warehouse"></i></div>
+                        <span class="text-xs font-bold text-gray-700 text-left">Lokasi Gudang</span>
+                    </button>
+                    <button type="button" onclick="navigate('brands')" class="bg-white p-3.5 rounded-2xl shadow-sm border border-gray-100 flex items-center space-x-3 active:scale-[0.98] transition">
+                        <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0"><i class="fas fa-tags"></i></div>
+                        <span class="text-xs font-bold text-gray-700 text-left">List Brand</span>
+                    </button>
+                </div>
                 
                 <!-- Chart Section -->
-                <div class="bg-white rounded-2xl shadow-sm p-5 mb-6">
+                <div class="bg-white rounded-2xl shadow-sm p-4 sm:p-5 mb-5 sm:mb-6">
                     <h3 class="text-base sm:text-lg font-bold text-gray-800 mb-4">Grafik Transaksi (7 Hari Terakhir)</h3>
-                    <div class="relative h-64 w-full">
+                    <div class="relative h-56 sm:h-64 w-full">
                         <canvas id="transactionChart"></canvas>
                     </div>
                 </div>
                 
                 <!-- Fast Moving Stock -->
                 <div class="bg-white rounded-2xl shadow-sm overflow-hidden">
-                    <div class="p-5 border-b border-gray-100">
+                    <div class="p-4 sm:p-5 border-b border-gray-100">
                         <h3 class="text-base sm:text-lg font-bold text-gray-800">Fast Moving Products (Bulan Ini)</h3>
                     </div>
                     <div class="overflow-x-auto">
                         <table class="w-full text-sm text-left text-gray-500">
                             <thead class="text-xs text-gray-700 uppercase bg-gray-50">
                                 <tr>
-                                    <th class="px-5 py-3.5">SKU</th>
-                                    <th class="px-5 py-3.5">Nama Produk</th>
-                                    <th class="px-5 py-3.5 text-right">Total Transaksi (Keluar)</th>
+                                    <th class="px-4 sm:px-5 py-3.5">SKU</th>
+                                    <th class="px-4 sm:px-5 py-3.5">Nama Produk</th>
+                                    <th class="px-4 sm:px-5 py-3.5 text-right">Total Keluar</th>
                                 </tr>
                             </thead>
                             <tbody id="dashFastMoving">
@@ -208,11 +252,11 @@
             <div id="view-locations" class="view-section hidden">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-3">
                     <h2 class="text-base sm:text-lg font-bold text-gray-800">Daftar Lokasi Penyimpanan</h2>
-                    <button type="button" onclick="openAddLocationModal()" class="bg-blue-600 text-white px-4 py-2.5 rounded-xl text-sm font-medium hover:bg-blue-700 shadow-sm flex items-center admin-only">
+                    <button type="button" onclick="openAddLocationModal()" class="bg-blue-600 text-white px-4 py-2.5 rounded-xl text-sm font-medium hover:bg-blue-700 active:scale-95 shadow-sm flex items-center admin-only">
                         <i class="fas fa-plus mr-2"></i> Tambah Lokasi
                     </button>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4" id="locationGrid">
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-4" id="locationGrid">
                     <!-- Cards here -->
                 </div>
             </div>
@@ -227,14 +271,14 @@
                     <div class="flex flex-col sm:flex-row gap-2">
                         <div class="relative w-full sm:w-64">
                             <i class="fas fa-search absolute left-3.5 top-3 text-gray-400 text-sm"></i>
-                            <input type="text" id="searchBrand" placeholder="Cari Kode / Nama Brand..." class="bg-white border border-gray-300 rounded-xl pl-10 pr-4 py-2 text-sm w-full focus:ring-2 focus:ring-blue-500 outline-none" onkeyup="renderBrands()">
+                            <input type="text" id="searchBrand" placeholder="Cari Kode / Nama Brand..." class="bg-white border border-gray-300 rounded-xl pl-10 pr-4 py-2 text-base sm:text-sm w-full focus:ring-2 focus:ring-blue-500 outline-none" onkeyup="renderBrands()">
                         </div>
-                        <button type="button" onclick="openAddBrandModal()" class="bg-blue-600 text-white px-4 py-2 rounded-xl text-sm font-medium hover:bg-blue-700 shadow-sm flex items-center justify-center admin-only shrink-0">
+                        <button type="button" onclick="openAddBrandModal()" class="bg-blue-600 text-white px-4 py-2.5 rounded-xl text-sm font-medium hover:bg-blue-700 active:scale-95 shadow-sm flex items-center justify-center admin-only shrink-0">
                             <i class="fas fa-plus mr-2"></i> Tambah Brand
                         </button>
                     </div>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" id="brandGrid">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4" id="brandGrid">
                     <!-- Brand cards rendered here -->
                 </div>
             </div>
@@ -244,9 +288,9 @@
                 <div class="flex flex-col sm:flex-row justify-between items-stretch sm:items-center mb-4 gap-3">
                     <div class="relative w-full sm:w-72">
                         <i class="fas fa-search absolute left-3.5 top-3 text-gray-400 text-sm"></i>
-                        <input type="text" id="searchProduct" placeholder="Cari SKU atau Nama Produk..." class="bg-white border border-gray-300 rounded-xl pl-10 pr-4 py-2 text-sm w-full focus:ring-2 focus:ring-blue-500 outline-none" onkeyup="renderProducts()">
+                        <input type="text" id="searchProduct" placeholder="Cari SKU atau Nama Produk..." class="bg-white border border-gray-300 rounded-xl pl-10 pr-4 py-2 text-base sm:text-sm w-full focus:ring-2 focus:ring-blue-500 outline-none" onkeyup="renderProducts()">
                     </div>
-                    <button type="button" onclick="openAddProductModal()" class="bg-blue-600 text-white px-4 py-2.5 rounded-xl text-sm font-medium hover:bg-blue-700 shadow-sm flex items-center justify-center admin-only">
+                    <button type="button" onclick="openAddProductModal()" class="bg-blue-600 text-white px-4 py-2.5 rounded-xl text-sm font-medium hover:bg-blue-700 active:scale-95 shadow-sm flex items-center justify-center admin-only">
                         <i class="fas fa-plus mr-2"></i> Tambah Produk
                     </button>
                 </div>
@@ -255,12 +299,12 @@
                         <table class="w-full text-sm text-left text-gray-500">
                             <thead class="text-xs text-gray-700 uppercase bg-gray-50 border-b border-gray-100">
                                 <tr>
-                                    <th class="px-5 py-3.5">SKU</th>
-                                    <th class="px-5 py-3.5">Nama Produk</th>
-                                    <th class="px-5 py-3.5">Brand Penjual</th>
-                                    <th class="px-5 py-3.5">Rincian Stok (Rak / Pack / Transit Real)</th>
-                                    <th class="px-5 py-3.5 text-center">Total Fisik</th>
-                                    <th class="px-5 py-3.5 text-center admin-only">Aksi</th>
+                                    <th class="px-4 sm:px-5 py-3.5">SKU</th>
+                                    <th class="px-4 sm:px-5 py-3.5">Nama Produk</th>
+                                    <th class="px-4 sm:px-5 py-3.5">Brand Penjual</th>
+                                    <th class="px-4 sm:px-5 py-3.5">Rincian Stok (Rak / Pack / Transit Real)</th>
+                                    <th class="px-4 sm:px-5 py-3.5 text-center">Total Fisik</th>
+                                    <th class="px-4 sm:px-5 py-3.5 text-center admin-only">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody id="productTableBody">
@@ -273,13 +317,13 @@
 
             <!-- TRANSAKSI VIEW -->
             <div id="view-transactions" class="view-section hidden">
-                <div class="bg-white rounded-2xl shadow-sm p-5 sm:p-6 max-w-2xl mx-auto">
+                <div class="bg-white rounded-2xl shadow-sm p-4 sm:p-6 max-w-2xl mx-auto">
                     <h2 class="text-lg font-bold text-gray-800 mb-5 border-b border-gray-100 pb-3">Form Transaksi Gudang</h2>
                     <form id="trxForm" onsubmit="event.preventDefault(); submitTransaction();">
                         <div class="space-y-4">
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-1">Jenis Transaksi</label>
-                                <select id="trxType" class="w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white" required onchange="handleTrxTypeChange()">
+                                <select id="trxType" class="w-full border border-gray-300 rounded-xl px-3.5 py-3 sm:py-2.5 text-base sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white" required onchange="handleTrxTypeChange()">
                                     <option value="">-- Pilih Jenis --</option>
                                     <option value="in">Barang Masuk (Inbound)</option>
                                     <option value="out">Barang Keluar (Outbound / Penjualan)</option>
@@ -291,26 +335,26 @@
                                     <label class="block text-sm font-medium text-gray-700">Brand Penjual / Pemilik</label>
                                     <button type="button" onclick="openAddBrandModal()" class="text-xs text-blue-600 hover:underline font-medium admin-only">+ Brand Baru</button>
                                 </div>
-                                <select id="trxBrand" class="w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white" required onchange="updateAvailableStockInfo()">
+                                <select id="trxBrand" class="w-full border border-gray-300 rounded-xl px-3.5 py-3 sm:py-2.5 text-base sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white" required onchange="updateAvailableStockInfo()">
                                     <!-- Brand Options -->
                                 </select>
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-1">Pilih Produk</label>
-                                <select id="trxProduct" class="w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white" required onchange="updateAvailableStockInfo()">
+                                <select id="trxProduct" class="w-full border border-gray-300 rounded-xl px-3.5 py-3 sm:py-2.5 text-base sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white" required onchange="updateAvailableStockInfo()">
                                     <!-- Options -->
                                 </select>
                             </div>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div id="divFromLoc" class="hidden">
                                     <label id="lblFromLoc" class="block text-sm font-medium text-gray-700 mb-1">Dari Lokasi</label>
-                                    <select id="trxFromLoc" class="w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white" onchange="updateAvailableStockInfo()">
+                                    <select id="trxFromLoc" class="w-full border border-gray-300 rounded-xl px-3.5 py-3 sm:py-2.5 text-base sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white" onchange="updateAvailableStockInfo()">
                                         <!-- Options -->
                                     </select>
                                 </div>
                                 <div id="divToLoc" class="hidden">
                                     <label class="block text-sm font-medium text-gray-700 mb-1">Ke Lokasi</label>
-                                    <select id="trxToLoc" class="w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white">
+                                    <select id="trxToLoc" class="w-full border border-gray-300 rounded-xl px-3.5 py-3 sm:py-2.5 text-base sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white">
                                         <!-- Options -->
                                     </select>
                                 </div>
@@ -321,14 +365,16 @@
 
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-1">Quantity (Jumlah)</label>
-                                <input type="number" id="trxQty" min="1" placeholder="Masukkan jumlah..." class="w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none" required>
+                                <input type="number" inputmode="numeric" id="trxQty" min="1" placeholder="Masukkan jumlah..." class="w-full border border-gray-300 rounded-xl px-3.5 py-3 sm:py-2.5 text-base sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none" required>
                             </div>
                             
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-1">Catatan / Keterangan</label>
-                                <input type="text" id="trxNote" placeholder="Opsional (misal: Penjualan Sore / No. SJ)" class="w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                                <input type="text" id="trxNote" placeholder="Opsional (misal: Penjualan Sore / No. SJ)" class="w-full border border-gray-300 rounded-xl px-3.5 py-3 sm:py-2.5 text-base sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none">
                             </div>
-                            <button type="submit" class="w-full bg-blue-600 text-white py-2.5 rounded-xl hover:bg-blue-700 transition font-semibold mt-4 shadow-sm">Simpan Transaksi</button>
+                            <button type="submit" id="btnSubmitTrx" class="w-full bg-blue-600 text-white py-3.5 sm:py-3 rounded-xl hover:bg-blue-700 active:scale-[0.98] transition font-semibold mt-4 shadow-md shadow-blue-600/20">
+                                <i class="fas fa-check-circle mr-1.5"></i> Simpan Transaksi
+                            </button>
                         </div>
                     </form>
                 </div>
@@ -343,7 +389,7 @@
                     </div>
                     <div class="w-full sm:w-64">
                         <label class="block text-xs font-semibold text-gray-600 mb-1">Brand Pencatatan Packingan:</label>
-                        <select id="packinganBrand" onchange="renderPackingan()" class="w-full bg-white border border-gray-300 rounded-xl px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-blue-500 outline-none">
+                        <select id="packinganBrand" onchange="renderPackingan()" class="w-full bg-white border border-gray-300 rounded-xl px-3 py-2.5 text-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none">
                             <!-- Brand options -->
                         </select>
                     </div>
@@ -352,16 +398,16 @@
                     <i class="fas fa-lock mr-2 text-amber-600"></i>
                     <span>Pilih <strong>Brand</strong> terlebih dahulu untuk membuka kunci dan mengedit nilai stok packingan.</span>
                 </div>
-                <div class="bg-white rounded-2xl shadow-sm overflow-hidden flex flex-col h-[65vh]">
-                    <div class="overflow-x-auto flex-1">
+                <div class="bg-white rounded-2xl shadow-sm overflow-hidden flex flex-col max-h-[68dvh]">
+                    <div class="overflow-x-auto overflow-y-auto mobile-scroll flex-1 min-h-0">
                         <table class="w-full text-sm text-left text-gray-500">
                             <thead class="text-xs text-gray-700 uppercase bg-gray-50 sticky top-0 z-10 border-b">
                                 <tr>
-                                    <th class="px-5 py-3.5">Produk</th>
-                                    <th class="px-4 py-3.5 text-center w-36">Stok Transit Tersedia</th>
-                                    <th class="px-4 py-3.5 text-center w-32">Qty Single</th>
-                                    <th class="px-4 py-3.5 text-center w-32">Qty Bundle</th>
-                                    <th class="px-4 py-3.5 text-center w-32">Total Packing</th>
+                                    <th class="px-4 sm:px-5 py-3.5">Produk</th>
+                                    <th class="px-3 sm:px-4 py-3.5 text-center w-36">Stok Transit Tersedia</th>
+                                    <th class="px-3 sm:px-4 py-3.5 text-center w-28 sm:w-32">Qty Single</th>
+                                    <th class="px-3 sm:px-4 py-3.5 text-center w-28 sm:w-32">Qty Bundle</th>
+                                    <th class="px-3 sm:px-4 py-3.5 text-center w-28 sm:w-32">Total Packing</th>
                                 </tr>
                             </thead>
                             <tbody id="packinganTableBody">
@@ -369,8 +415,8 @@
                             </tbody>
                         </table>
                     </div>
-                    <div class="p-4 bg-gray-50 border-t border-gray-100 flex justify-end shrink-0">
-                        <button type="button" id="btnSavePackingan" onclick="saveAllPackingan()" class="bg-green-600 text-white px-6 py-2.5 rounded-xl text-sm hover:bg-green-700 shadow-sm font-semibold flex items-center transition">
+                    <div class="p-3.5 sm:p-4 bg-gray-50 border-t border-gray-100 flex justify-end shrink-0">
+                        <button type="button" id="btnSavePackingan" onclick="saveAllPackingan()" class="w-full sm:w-auto justify-center bg-green-600 text-white px-6 py-3 sm:py-2.5 rounded-xl text-sm hover:bg-green-700 active:scale-[0.98] shadow-sm font-semibold flex items-center transition">
                             <i class="fas fa-save mr-2"></i> Simpan Semua Perubahan
                         </button>
                     </div>
@@ -381,32 +427,32 @@
             <div id="view-history" class="view-section hidden">
                 <div class="bg-white rounded-2xl shadow-sm overflow-hidden">
                     <!-- Header & Tombol Ekspor Excel -->
-                    <div class="p-5 border-b border-gray-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-gray-50/70">
+                    <div class="p-4 sm:p-5 border-b border-gray-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-gray-50/70">
                         <div>
                             <h3 class="font-bold text-gray-800 text-base sm:text-lg">Riwayat &amp; Ekspor Transaksi</h3>
                             <p class="text-xs text-gray-500 mt-0.5">Filter berdasarkan rentang tanggal, brand, produk, atau jenis transaksi lalu unduh sebagai Excel.</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                            <button type="button" onclick="resetHistoryFilters()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 transition flex items-center">
+                            <button type="button" onclick="resetHistoryFilters()" class="flex-1 sm:flex-initial justify-center px-3.5 py-2.5 sm:py-2 rounded-xl text-xs font-semibold bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 active:scale-95 transition flex items-center">
                                 <i class="fas fa-undo mr-1.5"></i> Reset Filter
                             </button>
-                            <button type="button" onclick="exportHistoryToExcel()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition flex items-center">
-                                <i class="fas fa-file-excel mr-1.5 text-sm"></i> Download Excel (.xlsx)
+                            <button type="button" onclick="exportHistoryToExcel()" class="flex-1 sm:flex-initial justify-center px-4 py-2.5 sm:py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 active:scale-95 shadow-sm transition flex items-center">
+                                <i class="fas fa-file-excel mr-1.5 text-sm"></i> Download Excel
                             </button>
                         </div>
                     </div>
 
                     <!-- Panel Filter Periode & Multi-Kriteria -->
-                    <div class="p-5 border-b border-gray-100 bg-white space-y-4">
+                    <div class="p-4 sm:p-5 border-b border-gray-100 bg-white space-y-4">
                         <!-- Preset Rentang Waktu Cepat -->
                         <div class="flex flex-wrap items-center gap-2">
-                            <span class="text-xs font-semibold text-gray-500 mr-1"><i class="fas fa-calendar-alt mr-1 text-blue-500"></i> Periode Cepat:</span>
-                            <button type="button" onclick="setHistoryDatePreset('all')" data-hpreset="all" class="hpreset-btn px-3 py-1 rounded-full text-xs font-semibold bg-blue-600 text-white transition">Semua Waktu</button>
-                            <button type="button" onclick="setHistoryDatePreset('today')" data-hpreset="today" class="hpreset-btn px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200 transition">Hari Ini (1 Hari)</button>
-                            <button type="button" onclick="setHistoryDatePreset('7days')" data-hpreset="7days" class="hpreset-btn px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200 transition">7 Hari Terakhir</button>
-                            <button type="button" onclick="setHistoryDatePreset('30days')" data-hpreset="30days" class="hpreset-btn px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200 transition">30 Hari Terakhir</button>
-                            <button type="button" onclick="setHistoryDatePreset('thisMonth')" data-hpreset="thisMonth" class="hpreset-btn px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200 transition">Bulan Ini</button>
-                            <span id="historyPresetCustomBadge" class="hidden px-3 py-1 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-700">Custom Tanggal</span>
+                            <span class="text-xs font-semibold text-gray-500 mr-1"><i class="fas fa-calendar-alt mr-1 text-blue-500"></i> Periode:</span>
+                            <button type="button" onclick="setHistoryDatePreset('all')" data-hpreset="all" class="hpreset-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-blue-600 text-white transition">Semua</button>
+                            <button type="button" onclick="setHistoryDatePreset('today')" data-hpreset="today" class="hpreset-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200 transition">Hari Ini</button>
+                            <button type="button" onclick="setHistoryDatePreset('7days')" data-hpreset="7days" class="hpreset-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200 transition">7 Hari</button>
+                            <button type="button" onclick="setHistoryDatePreset('30days')" data-hpreset="30days" class="hpreset-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200 transition">30 Hari</button>
+                            <button type="button" onclick="setHistoryDatePreset('thisMonth')" data-hpreset="thisMonth" class="hpreset-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200 transition">Bulan Ini</button>
+                            <span id="historyPresetCustomBadge" class="hidden px-3 py-1.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-700">Custom Tanggal</span>
                         </div>
 
                         <!-- Input Custom Tanggal & Filter Gabungan -->
@@ -489,7 +535,7 @@
             <div id="view-users" class="view-section hidden">
                 <div class="flex justify-between items-center mb-4">
                     <h2 class="text-base sm:text-lg font-bold text-gray-800">Manajemen Pengguna</h2>
-                    <button type="button" onclick="openAddUserModal()" class="bg-blue-600 text-white px-4 py-2.5 rounded-xl text-sm font-medium hover:bg-blue-700 shadow-sm flex items-center">
+                    <button type="button" onclick="openAddUserModal()" class="bg-blue-600 text-white px-4 py-2.5 rounded-xl text-sm font-medium hover:bg-blue-700 active:scale-95 shadow-sm flex items-center">
                         <i class="fas fa-user-plus mr-2"></i> Tambah User
                     </button>
                 </div>
@@ -512,120 +558,185 @@
             </div>
 
         </main>
+
+        <!-- MOBILE BOTTOM NAVIGATION BAR (Khas Aplikasi HP Native) -->
+        <nav id="mobileBottomNav" class="md:hidden bg-white/95 backdrop-blur-md border-t border-gray-200 z-30 shrink-0 safe-bottom-nav px-1 shadow-[0_-4px_12px_rgba(0,0,0,0.04)]">
+            <div class="grid grid-cols-5 items-center h-14">
+                <button type="button" onclick="navigate('dashboard')" data-bnav="dashboard" class="bnav-item flex flex-col items-center justify-center h-full text-blue-600 transition">
+                    <i class="fas fa-home text-base mb-0.5"></i>
+                    <span class="text-[10px] font-semibold">Home</span>
+                </button>
+                <button type="button" onclick="navigate('products')" data-bnav="products" class="bnav-item flex flex-col items-center justify-center h-full text-gray-500 hover:text-blue-600 transition">
+                    <i class="fas fa-box text-base mb-0.5"></i>
+                    <span class="text-[10px] font-medium">Produk</span>
+                </button>
+                <button type="button" onclick="navigate('transactions')" data-bnav="transactions" class="bnav-item flex flex-col items-center justify-center h-full text-gray-500 hover:text-blue-600 transition">
+                    <div class="w-10 h-10 -mt-3 rounded-2xl bg-blue-600 text-white shadow-md shadow-blue-600/30 flex items-center justify-center">
+                        <i class="fas fa-exchange-alt text-sm"></i>
+                    </div>
+                    <span class="text-[10px] font-semibold mt-0.5">Transaksi</span>
+                </button>
+                <button type="button" onclick="navigate('packingan')" data-bnav="packingan" class="bnav-item flex flex-col items-center justify-center h-full text-gray-500 hover:text-blue-600 transition">
+                    <i class="fas fa-box-open text-base mb-0.5"></i>
+                    <span class="text-[10px] font-medium">Packing</span>
+                </button>
+                <button type="button" onclick="toggleSidebar()" class="flex flex-col items-center justify-center h-full text-gray-500 hover:text-blue-600 transition">
+                    <i class="fas fa-th-large text-base mb-0.5"></i>
+                    <span class="text-[10px] font-medium">Menu</span>
+                </button>
+            </div>
+        </nav>
     </div>
 
     <!-- MODALS -->
 
-    <!-- Product Modal -->
-    <div id="productModal" class="fixed inset-0 bg-gray-900/50 hidden items-center justify-center z-50 p-4">
-        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
-            <div class="p-4 border-b flex justify-between items-center">
-                <h3 class="font-bold text-gray-800" id="productModalTitle">Tambah Produk Baru</h3>
-                <button type="button" onclick="closeModal('productModal')" class="text-gray-400 hover:text-gray-600 p-1"><i class="fas fa-times"></i></button>
+    <!-- Multi-User Security Status Modal -->
+    <div id="multiUserInfoModal" class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm hidden items-center justify-center z-[110] p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[90dvh] my-auto">
+            <div class="p-4 border-b flex justify-between items-center bg-emerald-50 shrink-0">
+                <div class="flex items-center space-x-2">
+                    <i class="fas fa-shield-alt text-emerald-600 text-lg"></i>
+                    <h3 class="font-bold text-emerald-950">Proteksi Multi-User &amp; Sinkronisasi</h3>
+                </div>
+                <button type="button" onclick="closeModal('multiUserInfoModal')" class="text-gray-500 hover:text-gray-700 p-1"><i class="fas fa-times"></i></button>
             </div>
-            <form onsubmit="event.preventDefault(); saveProduct();" class="p-5 space-y-4">
+            <div class="p-5 overflow-y-auto mobile-scroll space-y-3 text-sm text-gray-600">
+                <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-900 space-y-1.5">
+                    <p class="font-bold"><i class="fas fa-check-circle mr-1 text-emerald-600"></i> Proteksi Aktif di Aplikasi Ini:</p>
+                    <ul class="list-disc pl-4 space-y-1">
+                        <li><strong>Tarik &amp; Gabung Sebelum Simpan (Pull-Before-Push):</strong> Sebelum mengirim data ke Google Sheets, aplikasi menarik data terbaru dari user lain dan menggabungkan transaksi berdasarkan ID unik agar data tidak saling menimpa.</li>
+                        <li><strong>Validasi Stok Real-Time:</strong> Saat transaksi <em>Keluar</em> atau <em>Pindah</em> disimpan, stok diverifikasi ulang terhadap transaksi terbaru user lain agar stok tidak minus.</li>
+                        <li><strong>Auto-Sync Berkala:</strong> Sinkronisasi otomatis setiap 25 detik &amp; saat layar HP kembali aktif.</li>
+                    </ul>
+                </div>
+                <div class="flex justify-between items-center bg-gray-50 p-3 rounded-xl border border-gray-200 text-xs">
+                    <span>Antrean Perubahan Belum Terkirim:</span>
+                    <strong id="pendingOpsCountBadge" class="text-blue-700">0 item</strong>
+                </div>
+                <div class="flex justify-between items-center bg-gray-50 p-3 rounded-xl border border-gray-200 text-xs">
+                    <span>Sinkronisasi Terakhir:</span>
+                    <strong id="lastSyncTimeBadge" class="text-gray-800">Baru saja</strong>
+                </div>
+            </div>
+            <div class="p-4 border-t bg-gray-50 flex justify-between items-center shrink-0">
+                <button type="button" onclick="pullFromGoogleSheets(false, true); closeModal('multiUserInfoModal');" class="px-4 py-2 text-xs font-semibold bg-blue-600 text-white rounded-xl hover:bg-blue-700">
+                    <i class="fas fa-sync-alt mr-1.5"></i> Sinkronkan Sekarang
+                </button>
+                <button type="button" onclick="closeModal('multiUserInfoModal')" class="px-4 py-2 text-xs font-semibold bg-gray-200 text-gray-800 rounded-xl hover:bg-gray-300">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Product Modal -->
+    <div id="productModal" class="fixed inset-0 bg-gray-900/50 hidden items-center justify-center z-50 p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden flex flex-col max-h-[90dvh] my-auto">
+            <div class="p-4 border-b flex justify-between items-center shrink-0">
+                <h3 class="font-bold text-gray-800" id="productModalTitle">Tambah Produk Baru</h3>
+                <button type="button" onclick="closeModal('productModal')" class="text-gray-400 hover:text-gray-600 p-1.5"><i class="fas fa-times"></i></button>
+            </div>
+            <form onsubmit="event.preventDefault(); saveProduct();" class="p-5 space-y-4 overflow-y-auto mobile-scroll">
                 <input type="hidden" id="prodId">
                 <div>
                     <label class="block text-sm font-medium text-gray-700">Kode SKU</label>
-                    <input type="text" id="prodSku" class="mt-1 block w-full px-3.5 py-2 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" required>
+                    <input type="text" id="prodSku" class="mt-1 block w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-base sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none" required>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700">Nama Produk</label>
-                    <input type="text" id="prodName" class="mt-1 block w-full px-3.5 py-2 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" required>
+                    <input type="text" id="prodName" class="mt-1 block w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-base sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none" required>
                 </div>
                 <div class="flex justify-end pt-2 space-x-2">
-                    <button type="button" onclick="closeModal('productModal')" class="px-4 py-2 text-sm text-gray-600 border border-gray-300 rounded-xl hover:bg-gray-100">Batal</button>
-                    <button type="submit" class="px-4 py-2 text-sm bg-blue-600 text-white rounded-xl hover:bg-blue-700 font-medium">Simpan</button>
+                    <button type="button" onclick="closeModal('productModal')" class="px-4 py-2.5 text-sm text-gray-600 border border-gray-300 rounded-xl hover:bg-gray-100">Batal</button>
+                    <button type="submit" class="px-4 py-2.5 text-sm bg-blue-600 text-white rounded-xl hover:bg-blue-700 font-medium">Simpan</button>
                 </div>
             </form>
         </div>
     </div>
 
     <!-- Location Modal -->
-    <div id="locationModal" class="fixed inset-0 bg-gray-900/50 hidden items-center justify-center z-50 p-4">
-        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
-            <div class="p-4 border-b flex justify-between items-center">
+    <div id="locationModal" class="fixed inset-0 bg-gray-900/50 hidden items-center justify-center z-50 p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden flex flex-col max-h-[90dvh] my-auto">
+            <div class="p-4 border-b flex justify-between items-center shrink-0">
                 <h3 class="font-bold text-gray-800" id="locationModalTitle">Tambah Lokasi</h3>
-                <button type="button" onclick="closeModal('locationModal')" class="text-gray-400 hover:text-gray-600 p-1"><i class="fas fa-times"></i></button>
+                <button type="button" onclick="closeModal('locationModal')" class="text-gray-400 hover:text-gray-600 p-1.5"><i class="fas fa-times"></i></button>
             </div>
-            <form onsubmit="event.preventDefault(); saveLocation();" class="p-5 space-y-4">
+            <form onsubmit="event.preventDefault(); saveLocation();" class="p-5 space-y-4 overflow-y-auto mobile-scroll">
                 <input type="hidden" id="locId">
                 <div>
                     <label class="block text-sm font-medium text-gray-700">Kode Lokasi (Unik)</label>
-                    <input type="text" id="locCode" class="mt-1 block w-full px-3.5 py-2 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none uppercase" required>
+                    <input type="text" id="locCode" class="mt-1 block w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-base sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none uppercase" required>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700">Nama Lokasi</label>
-                    <input type="text" id="locName" class="mt-1 block w-full px-3.5 py-2 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" required>
+                    <input type="text" id="locName" class="mt-1 block w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-base sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none" required>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700">Deskripsi</label>
-                    <textarea id="locDesc" rows="2" class="mt-1 block w-full px-3.5 py-2 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
+                    <textarea id="locDesc" rows="2" class="mt-1 block w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-base sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
                 </div>
                 <div class="flex justify-end pt-2 space-x-2">
-                    <button type="button" onclick="closeModal('locationModal')" class="px-4 py-2 text-sm text-gray-600 border border-gray-300 rounded-xl hover:bg-gray-100">Batal</button>
-                    <button type="submit" class="px-4 py-2 text-sm bg-blue-600 text-white rounded-xl hover:bg-blue-700 font-medium">Simpan</button>
+                    <button type="button" onclick="closeModal('locationModal')" class="px-4 py-2.5 text-sm text-gray-600 border border-gray-300 rounded-xl hover:bg-gray-100">Batal</button>
+                    <button type="submit" class="px-4 py-2.5 text-sm bg-blue-600 text-white rounded-xl hover:bg-blue-700 font-medium">Simpan</button>
                 </div>
             </form>
         </div>
     </div>
 
     <!-- Location Detail Pop-up -->
-    <div id="locationDetailModal" class="fixed inset-0 bg-gray-900/50 hidden items-center justify-center z-50 p-4">
-        <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden">
-            <div class="p-4 border-b flex justify-between items-center bg-blue-50">
+    <div id="locationDetailModal" class="fixed inset-0 bg-gray-900/50 hidden items-center justify-center z-50 p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90dvh] my-auto">
+            <div class="p-4 border-b flex justify-between items-center bg-blue-50 shrink-0">
                 <div>
                     <h3 class="font-bold text-blue-900 text-lg" id="detailLocName">Nama Lokasi</h3>
                     <p class="text-xs text-blue-600 font-mono" id="detailLocCode">KODE</p>
                 </div>
-                <button type="button" onclick="closeModal('locationDetailModal')" class="text-blue-400 hover:text-blue-800 p-1"><i class="fas fa-times text-xl"></i></button>
+                <button type="button" onclick="closeModal('locationDetailModal')" class="text-blue-400 hover:text-blue-800 p-1.5"><i class="fas fa-times text-xl"></i></button>
             </div>
-            <div class="p-5 max-h-[60vh] overflow-y-auto">
+            <div class="p-5 overflow-y-auto mobile-scroll flex-1">
                 <p class="text-sm text-gray-600 mb-4 italic" id="detailLocDesc"></p>
                 <h4 class="font-semibold text-sm mb-2.5 text-gray-700 border-b pb-1.5">Daftar Produk &amp; Brand di Lokasi Ini:</h4>
                 <div id="detailLocProducts" class="space-y-2">
                     <!-- Data here -->
                 </div>
             </div>
-            <div class="p-4 border-t text-right bg-gray-50">
-                <button type="button" onclick="closeModal('locationDetailModal')" class="px-4 py-2 text-sm bg-gray-200 text-gray-800 rounded-xl hover:bg-gray-300 font-medium">Tutup</button>
+            <div class="p-4 border-t text-right bg-gray-50 shrink-0">
+                <button type="button" onclick="closeModal('locationDetailModal')" class="px-5 py-2.5 text-sm bg-gray-200 text-gray-800 rounded-xl hover:bg-gray-300 font-medium">Tutup</button>
             </div>
         </div>
     </div>
 
     <!-- Brand Add/Edit Modal -->
-    <div id="brandModal" class="fixed inset-0 bg-gray-900/50 hidden items-center justify-center z-50 p-4">
-        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
-            <div class="p-4 border-b flex justify-between items-center">
+    <div id="brandModal" class="fixed inset-0 bg-gray-900/50 hidden items-center justify-center z-50 p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden flex flex-col max-h-[90dvh] my-auto">
+            <div class="p-4 border-b flex justify-between items-center shrink-0">
                 <h3 class="font-bold text-gray-800" id="brandModalTitle">Tambah Brand Baru</h3>
-                <button type="button" onclick="closeModal('brandModal')" class="text-gray-400 hover:text-gray-600 p-1"><i class="fas fa-times"></i></button>
+                <button type="button" onclick="closeModal('brandModal')" class="text-gray-400 hover:text-gray-600 p-1.5"><i class="fas fa-times"></i></button>
             </div>
-            <form onsubmit="event.preventDefault(); saveBrand();" class="p-5 space-y-4">
+            <form onsubmit="event.preventDefault(); saveBrand();" class="p-5 space-y-4 overflow-y-auto mobile-scroll">
                 <input type="hidden" id="brandId">
                 <div>
                     <label class="block text-sm font-medium text-gray-700">Kode Brand (Unik)</label>
-                    <input type="text" id="brandCode" placeholder="Contoh: BRD-01" class="mt-1 block w-full px-3.5 py-2 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none uppercase" required>
+                    <input type="text" id="brandCode" placeholder="Contoh: BRD-01" class="mt-1 block w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-base sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none uppercase" required>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700">Nama Brand</label>
-                    <input type="text" id="brandName" placeholder="Contoh: Brand Nusantara" class="mt-1 block w-full px-3.5 py-2 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" required>
+                    <input type="text" id="brandName" placeholder="Contoh: Brand Nusantara" class="mt-1 block w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-base sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none" required>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700">Keterangan / Pemilik</label>
-                    <textarea id="brandDesc" rows="2" placeholder="Catatan mengenai brand / seller ini..." class="mt-1 block w-full px-3.5 py-2 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
+                    <textarea id="brandDesc" rows="2" placeholder="Catatan mengenai brand / seller ini..." class="mt-1 block w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-base sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
                 </div>
                 <div class="flex justify-end pt-2 space-x-2">
-                    <button type="button" onclick="closeModal('brandModal')" class="px-4 py-2 text-sm text-gray-600 border border-gray-300 rounded-xl hover:bg-gray-100">Batal</button>
-                    <button type="submit" class="px-4 py-2 text-sm bg-blue-600 text-white rounded-xl hover:bg-blue-700 font-medium">Simpan Brand</button>
+                    <button type="button" onclick="closeModal('brandModal')" class="px-4 py-2.5 text-sm text-gray-600 border border-gray-300 rounded-xl hover:bg-gray-100">Batal</button>
+                    <button type="submit" class="px-4 py-2.5 text-sm bg-blue-600 text-white rounded-xl hover:bg-blue-700 font-medium">Simpan Brand</button>
                 </div>
             </form>
         </div>
     </div>
 
     <!-- Brand Detail Modal -->
-    <div id="brandDetailModal" class="fixed inset-0 bg-gray-900/60 hidden items-center justify-center z-50 p-3 sm:p-4">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh]">
-            <div class="p-5 border-b flex justify-between items-start bg-gradient-to-r from-indigo-50 to-blue-50 shrink-0">
+    <div id="brandDetailModal" class="fixed inset-0 bg-gray-900/60 hidden items-center justify-center z-50 p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[90dvh] my-auto">
+            <div class="p-4 sm:p-5 border-b flex justify-between items-start bg-gradient-to-r from-indigo-50 to-blue-50 shrink-0">
                 <div>
                     <div class="flex items-center space-x-2">
                         <span class="bg-indigo-600 text-white text-xs font-mono font-bold px-2.5 py-0.5 rounded-lg" id="detailBrandCode">BRD-00</span>
@@ -633,41 +744,41 @@
                     </div>
                     <p class="text-xs sm:text-sm text-gray-600 mt-1" id="detailBrandDesc"></p>
                 </div>
-                <button type="button" onclick="closeModal('brandDetailModal')" class="text-gray-400 hover:text-gray-700 p-1"><i class="fas fa-times text-xl"></i></button>
+                <button type="button" onclick="closeModal('brandDetailModal')" class="text-gray-400 hover:text-gray-700 p-1.5"><i class="fas fa-times text-xl"></i></button>
             </div>
 
-            <div class="grid grid-cols-3 gap-3 p-4 bg-gray-50 border-b border-gray-200 shrink-0">
-                <div class="bg-white p-3 rounded-xl border border-gray-200 text-center">
-                    <p class="text-[11px] uppercase font-semibold text-gray-500">Sisa Stok Saat Ini</p>
-                    <p class="text-lg sm:text-xl font-extrabold text-blue-600 mt-0.5" id="detailBrandCurrentStock">0</p>
+            <div class="grid grid-cols-3 gap-2 sm:gap-3 p-3 sm:p-4 bg-gray-50 border-b border-gray-200 shrink-0">
+                <div class="bg-white p-2.5 sm:p-3 rounded-xl border border-gray-200 text-center">
+                    <p class="text-[10px] sm:text-[11px] uppercase font-semibold text-gray-500">Sisa Stok</p>
+                    <p class="text-base sm:text-xl font-extrabold text-blue-600 mt-0.5" id="detailBrandCurrentStock">0</p>
                 </div>
-                <div class="bg-white p-3 rounded-xl border border-gray-200 text-center">
-                    <p class="text-[11px] uppercase font-semibold text-gray-500">Total Inbound (Masuk)</p>
-                    <p class="text-lg sm:text-xl font-extrabold text-green-600 mt-0.5" id="detailBrandTotalIn">0</p>
+                <div class="bg-white p-2.5 sm:p-3 rounded-xl border border-gray-200 text-center">
+                    <p class="text-[10px] sm:text-[11px] uppercase font-semibold text-gray-500">Total Masuk</p>
+                    <p class="text-base sm:text-xl font-extrabold text-green-600 mt-0.5" id="detailBrandTotalIn">0</p>
                 </div>
-                <div class="bg-white p-3 rounded-xl border border-gray-200 text-center">
-                    <p class="text-[11px] uppercase font-semibold text-gray-500">Total Pengeluaran</p>
-                    <p class="text-lg sm:text-xl font-semibold text-red-600 mt-0.5" id="detailBrandTotalOut">0</p>
+                <div class="bg-white p-2.5 sm:p-3 rounded-xl border border-gray-200 text-center">
+                    <p class="text-[10px] sm:text-[11px] uppercase font-semibold text-gray-500">Total Keluar</p>
+                    <p class="text-base sm:text-xl font-semibold text-red-600 mt-0.5" id="detailBrandTotalOut">0</p>
                 </div>
             </div>
 
-            <div class="flex border-b border-gray-200 px-5 bg-white shrink-0">
-                <button type="button" onclick="switchBrandDetailTab('stock')" id="tabBtnBrandStock" class="py-3 px-4 text-sm font-bold border-b-2 border-indigo-600 text-indigo-600 transition">
-                    <i class="fas fa-map-marked-alt mr-1.5"></i> Produk &amp; Letak Lokasi
+            <div class="flex border-b border-gray-200 px-4 sm:px-5 bg-white shrink-0">
+                <button type="button" onclick="switchBrandDetailTab('stock')" id="tabBtnBrandStock" class="py-3 px-3 sm:px-4 text-xs sm:text-sm font-bold border-b-2 border-indigo-600 text-indigo-600 transition">
+                    <i class="fas fa-map-marked-alt mr-1.5"></i> Produk &amp; Lokasi
                 </button>
-                <button type="button" onclick="switchBrandDetailTab('history')" id="tabBtnBrandHistory" class="py-3 px-4 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700 transition">
-                    <i class="fas fa-exchange-alt mr-1.5"></i> Riwayat Masuk &amp; Pengeluaran
+                <button type="button" onclick="switchBrandDetailTab('history')" id="tabBtnBrandHistory" class="py-3 px-3 sm:px-4 text-xs sm:text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700 transition">
+                    <i class="fas fa-exchange-alt mr-1.5"></i> Riwayat Transaksi
                 </button>
             </div>
 
-            <div class="p-5 overflow-y-auto flex-1 bg-white">
+            <div class="p-4 sm:p-5 overflow-y-auto mobile-scroll flex-1 bg-white">
                 <div id="brandTabStock" class="space-y-3"></div>
                 <div id="brandTabHistory" class="hidden">
                     <div class="flex flex-wrap gap-2 mb-3">
-                        <button type="button" onclick="filterBrandModalHistory('all')" data-bfilter="all" class="bhist-filter px-3 py-1 rounded-full text-xs font-semibold bg-indigo-600 text-white">Semua</button>
-                        <button type="button" onclick="filterBrandModalHistory('in')" data-bfilter="in" class="bhist-filter px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200">Barang Masuk</button>
-                        <button type="button" onclick="filterBrandModalHistory('out')" data-bfilter="out" class="bhist-filter px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200">Pengeluaran (Keluar)</button>
-                        <button type="button" onclick="filterBrandModalHistory('move')" data-bfilter="move" class="bhist-filter px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200">Pindah Lokasi</button>
+                        <button type="button" onclick="filterBrandModalHistory('all')" data-bfilter="all" class="bhist-filter px-3 py-1.5 rounded-full text-xs font-semibold bg-indigo-600 text-white">Semua</button>
+                        <button type="button" onclick="filterBrandModalHistory('in')" data-bfilter="in" class="bhist-filter px-3 py-1.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200">Masuk</button>
+                        <button type="button" onclick="filterBrandModalHistory('out')" data-bfilter="out" class="bhist-filter px-3 py-1.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200">Keluar</button>
+                        <button type="button" onclick="filterBrandModalHistory('move')" data-bfilter="move" class="bhist-filter px-3 py-1.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200">Pindah</button>
                     </div>
                     <div class="overflow-x-auto border border-gray-200 rounded-xl">
                         <table class="w-full text-sm text-left text-gray-500">
@@ -687,60 +798,60 @@
                 </div>
             </div>
 
-            <div class="p-4 border-t bg-gray-50 flex justify-end shrink-0">
-                <button type="button" onclick="closeModal('brandDetailModal')" class="px-5 py-2 text-sm bg-gray-200 text-gray-800 rounded-xl hover:bg-gray-300 font-semibold">Tutup</button>
+            <div class="p-3.5 sm:p-4 border-t bg-gray-50 flex justify-end shrink-0">
+                <button type="button" onclick="closeModal('brandDetailModal')" class="px-5 py-2.5 text-sm bg-gray-200 text-gray-800 rounded-xl hover:bg-gray-300 font-semibold">Tutup</button>
             </div>
         </div>
     </div>
 
     <!-- Product Stock Detail Pop-up -->
-    <div id="productStockDetailModal" class="fixed inset-0 bg-gray-900/50 hidden items-center justify-center z-50 p-4">
-        <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden">
-            <div class="p-4 border-b flex justify-between items-center bg-blue-50">
+    <div id="productStockDetailModal" class="fixed inset-0 bg-gray-900/50 hidden items-center justify-center z-50 p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90dvh] my-auto">
+            <div class="p-4 border-b flex justify-between items-center bg-blue-50 shrink-0">
                 <div>
                     <h3 class="font-bold text-blue-900 text-lg" id="stockDetailProdName">Nama Produk</h3>
                     <p class="text-xs text-blue-600 font-mono" id="stockDetailProdSku">SKU</p>
                 </div>
-                <button type="button" onclick="closeModal('productStockDetailModal')" class="text-blue-400 hover:text-blue-800 p-1"><i class="fas fa-times text-xl"></i></button>
+                <button type="button" onclick="closeModal('productStockDetailModal')" class="text-blue-400 hover:text-blue-800 p-1.5"><i class="fas fa-times text-xl"></i></button>
             </div>
-            <div class="p-5 max-h-[60vh] overflow-y-auto">
+            <div class="p-5 overflow-y-auto mobile-scroll flex-1">
                 <h4 class="font-semibold text-sm mb-3 text-gray-700 border-b pb-2"><i class="fas fa-map-marker-alt text-red-500 mr-1.5"></i> Rincian Lokasi Stok:</h4>
                 <div id="stockDetailLocations" class="space-y-2"></div>
             </div>
-            <div class="p-4 border-t bg-gray-50 flex justify-between items-center">
+            <div class="p-4 border-t bg-gray-50 flex justify-between items-center shrink-0">
                 <span class="font-bold text-gray-700 text-sm">Total Akumulasi: <span id="stockDetailTotal" class="text-blue-700 text-lg ml-1">0</span></span>
-                <button type="button" onclick="closeModal('productStockDetailModal')" class="px-4 py-2 text-sm bg-gray-200 text-gray-800 rounded-xl hover:bg-gray-300 font-medium">Tutup</button>
+                <button type="button" onclick="closeModal('productStockDetailModal')" class="px-5 py-2.5 text-sm bg-gray-200 text-gray-800 rounded-xl hover:bg-gray-300 font-medium">Tutup</button>
             </div>
         </div>
     </div>
 
     <!-- User Modal -->
-    <div id="userModal" class="fixed inset-0 bg-gray-900/50 hidden items-center justify-center z-50 p-4">
-        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
-            <div class="p-4 border-b flex justify-between items-center">
+    <div id="userModal" class="fixed inset-0 bg-gray-900/50 hidden items-center justify-center z-50 p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden flex flex-col max-h-[90dvh] my-auto">
+            <div class="p-4 border-b flex justify-between items-center shrink-0">
                 <h3 class="font-bold text-gray-800" id="userModalTitle">Tambah User</h3>
-                <button type="button" onclick="closeModal('userModal')" class="text-gray-400 hover:text-gray-600 p-1"><i class="fas fa-times"></i></button>
+                <button type="button" onclick="closeModal('userModal')" class="text-gray-400 hover:text-gray-600 p-1.5"><i class="fas fa-times"></i></button>
             </div>
-            <form onsubmit="event.preventDefault(); saveUser();" class="p-5 space-y-4">
+            <form onsubmit="event.preventDefault(); saveUser();" class="p-5 space-y-4 overflow-y-auto mobile-scroll">
                 <input type="hidden" id="userId">
                 <div>
                     <label class="block text-sm font-medium text-gray-700">Username</label>
-                    <input type="text" id="userUsername" class="mt-1 block w-full px-3.5 py-2 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" required>
+                    <input type="text" id="userUsername" class="mt-1 block w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-base sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none" required>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700">Password</label>
-                    <input type="text" id="userPassword" class="mt-1 block w-full px-3.5 py-2 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" required>
+                    <input type="text" id="userPassword" class="mt-1 block w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-base sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none" required>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700">Role</label>
-                    <select id="userRole" class="mt-1 block w-full px-3.5 py-2 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white">
+                    <select id="userRole" class="mt-1 block w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-base sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white">
                         <option value="staff">Staff</option>
                         <option value="admin">Admin</option>
                     </select>
                 </div>
                 <div class="flex justify-end pt-2 space-x-2">
-                    <button type="button" onclick="closeModal('userModal')" class="px-4 py-2 text-sm text-gray-600 border border-gray-300 rounded-xl hover:bg-gray-100">Batal</button>
-                    <button type="submit" class="px-4 py-2 text-sm bg-blue-600 text-white rounded-xl hover:bg-blue-700 font-medium">Simpan</button>
+                    <button type="button" onclick="closeModal('userModal')" class="px-4 py-2.5 text-sm text-gray-600 border border-gray-300 rounded-xl hover:bg-gray-100">Batal</button>
+                    <button type="submit" class="px-4 py-2.5 text-sm bg-blue-600 text-white rounded-xl hover:bg-blue-700 font-medium">Simpan</button>
                 </div>
             </form>
         </div>
@@ -748,7 +859,23 @@
 
     <!-- Scripts -->
     <script>
-        // --- 0. CUSTOM UI FEEDBACK ---
+        // --- 0. SECURITY & ID HELPERS ---
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function generateUniqueId(prefix) {
+            const rand = Math.random().toString(36).substring(2, 7).toUpperCase();
+            return `${prefix}-${Date.now()}-${rand}`;
+        }
+
+        // --- 1. CUSTOM UI FEEDBACK ---
         function showToast(message, type = 'info') {
             const container = document.getElementById('toastContainer');
             const toast = document.createElement('div');
@@ -769,7 +896,7 @@
             toast.className = `${styles[type] || styles.info} border px-4 py-3 rounded-xl shadow-lg flex items-start space-x-3 text-sm pointer-events-auto transition-all duration-300 transform translate-y-0 opacity-100`;
             toast.innerHTML = `
                 <i class="fas ${icons[type] || icons.info} mt-0.5 shrink-0"></i>
-                <div class="flex-1 whitespace-pre-line font-medium">${message}</div>
+                <div class="flex-1 whitespace-pre-line font-medium">${escapeHtml(message)}</div>
             `;
             container.appendChild(toast);
 
@@ -804,10 +931,10 @@
             modal.classList.add('flex');
         }
 
-        // --- 1. GOOGLE SHEETS INTEGRATION URL ---
+        // --- 2. GOOGLE SHEETS INTEGRATION URL ---
         const GOOGLE_SHEETS_API_URL = "https://script.google.com/macros/s/AKfycbxtUuv9Q9ug1NezXjlXFzPPAYi9U1Wo88Pj3WMRS_-SH4nejZX2JIgE9Y0XPgDQHtXy1Q/exec";
 
-        // --- 2. STATE MANAGEMENT ---
+        // --- 3. STATE MANAGEMENT & MULTI-USER PENDING OPS QUEUE ---
         let data = {
             products: [],
             brands: [],
@@ -818,9 +945,71 @@
             transactions: [],
             users: [{id: 'admin_sys', username: 'admin', password: 'admin123', role: 'admin'}]
         };
+
+        // Antrean operasi lokal agar tidak hilang tertimpa saat digabung dengan data user lain
+        let pendingOps = {
+            products: {},
+            brands: {},
+            locations: {},
+            users: {},
+            transactions: {},
+            packingan: {}
+        };
+
         let currentUser = null;
         let chartInstance = null;
         let activeDetailBrandId = null;
+        let isSyncing = false;
+        let queuedSync = false;
+        let autoSyncInterval = null;
+        let lastSyncTimestamp = null;
+
+        function loadPendingOps() {
+            try {
+                const raw = localStorage.getItem('wms_pending_ops');
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    pendingOps = {
+                        products: parsed.products || {},
+                        brands: parsed.brands || {},
+                        locations: parsed.locations || {},
+                        users: parsed.users || {},
+                        transactions: parsed.transactions || {},
+                        packingan: parsed.packingan || {}
+                    };
+                }
+            } catch (e) {
+                console.error('Failed to parse pending ops:', e);
+            }
+            updateMultiUserStatusBadges();
+        }
+
+        function persistPendingOps() {
+            localStorage.setItem('wms_pending_ops', JSON.stringify(pendingOps));
+            updateMultiUserStatusBadges();
+        }
+
+        function getTotalPendingCount() {
+            return Object.keys(pendingOps.products).length +
+                   Object.keys(pendingOps.brands).length +
+                   Object.keys(pendingOps.locations).length +
+                   Object.keys(pendingOps.users).length +
+                   Object.keys(pendingOps.transactions).length +
+                   Object.keys(pendingOps.packingan).length;
+        }
+
+        function updateMultiUserStatusBadges() {
+            const countEl = document.getElementById('pendingOpsCountBadge');
+            const timeEl = document.getElementById('lastSyncTimeBadge');
+            if (countEl) {
+                const cnt = getTotalPendingCount();
+                countEl.textContent = `${cnt} item`;
+                countEl.className = cnt > 0 ? 'text-amber-600 font-bold' : 'text-emerald-700 font-bold';
+            }
+            if (timeEl && lastSyncTimestamp) {
+                timeEl.textContent = lastSyncTimestamp.toLocaleTimeString('id-ID');
+            }
+        }
 
         // Pastikan lokasi sistem dan struktur array selalu tersedia
         function ensureSystemLocations(targetData) {
@@ -835,8 +1024,6 @@
                 }
             });
 
-            // Hapus lokasi sistem lama loc_packingan dari daftar lokasi rak agar tidak membingungkan,
-            // namun transaksi lamanya tetap dihitung otomatis ke dalam area Transit.
             targetData.locations = targetData.locations.filter(l => l.id !== 'loc_packingan');
 
             if (!targetData.locations.find(l => l.id === 'loc_transit')) {
@@ -864,6 +1051,7 @@
 
         // Initialize App
         async function initApp() {
+            loadPendingOps();
             const savedData = localStorage.getItem('wms_data');
             if (savedData) {
                 try {
@@ -878,8 +1066,31 @@
             
             checkLoginState();
 
-            // Tarik data dari Google Sheets secara background
-            await pullFromGoogleSheets();
+            // Tarik data terbaru dari Google Sheets saat membuka aplikasi
+            await pullFromGoogleSheets(false, false);
+
+            // Auto-sync berkala setiap 25 detik untuk menjaga konsistensi multi-user
+            if (autoSyncInterval) clearInterval(autoSyncInterval);
+            autoSyncInterval = setInterval(() => {
+                if (currentUser && document.visibilityState === 'visible' && !isSyncing) {
+                    if (getTotalPendingCount() > 0) {
+                        syncToGoogleSheets();
+                    } else {
+                        pullFromGoogleSheets(false, false);
+                    }
+                }
+            }, 25000);
+
+            // Saat user kembali membuka tab/aplikasi di HP dari background, langsung tarik data terbaru
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible' && currentUser && !isSyncing) {
+                    if (getTotalPendingCount() > 0) {
+                        syncToGoogleSheets();
+                    } else {
+                        pullFromGoogleSheets(false, false);
+                    }
+                }
+            });
         }
 
         function checkLoginState() {
@@ -893,22 +1104,122 @@
             }
         }
 
-        // --- 3. GOOGLE SHEETS SYNC LOGIC ---
+        // --- 4. MULTI-USER SAFE GOOGLE SHEETS SYNC (PULL-MERGE-PUSH) ---
         let syncTimeout = null;
         
         function saveData() {
             localStorage.setItem('wms_data', JSON.stringify(data));
+            persistPendingOps();
             
             clearTimeout(syncTimeout);
             showSyncIndicator('loading');
             
             syncTimeout = setTimeout(() => {
                 syncToGoogleSheets();
-            }, 1000); 
+            }, 600); 
+        }
+
+        // Menggabungkan data server terbaru dengan perubahan lokal yang belum terkirim
+        function mergeRemoteAndLocalData(remoteData) {
+            ensureSystemLocations(remoteData);
+
+            // 1. Gabungkan Products
+            const prodMap = new Map();
+            remoteData.products.forEach(p => prodMap.set(p.id, p));
+            Object.entries(pendingOps.products).forEach(([id, op]) => {
+                if (op.action === 'delete') {
+                    prodMap.delete(id);
+                } else if (op.action === 'upsert' && op.item) {
+                    const existing = prodMap.get(id);
+                    const mergedBrandPack = {
+                        ...(existing?.brandPackingan || {}),
+                        ...(op.item.brandPackingan || {})
+                    };
+                    prodMap.set(id, { ...existing, ...op.item, brandPackingan: mergedBrandPack });
+                }
+            });
+            remoteData.products = Array.from(prodMap.values());
+
+            // 2. Gabungkan Brands
+            const brandMap = new Map();
+            remoteData.brands.forEach(b => brandMap.set(b.id, b));
+            Object.entries(pendingOps.brands).forEach(([id, op]) => {
+                if (op.action === 'delete') brandMap.delete(id);
+                else if (op.action === 'upsert' && op.item) brandMap.set(id, op.item);
+            });
+            remoteData.brands = Array.from(brandMap.values());
+
+            // 3. Gabungkan Locations
+            const locMap = new Map();
+            remoteData.locations.forEach(l => locMap.set(l.id, l));
+            Object.entries(pendingOps.locations).forEach(([id, op]) => {
+                if (op.action === 'delete') locMap.delete(id);
+                else if (op.action === 'upsert' && op.item) locMap.set(id, op.item);
+            });
+            remoteData.locations = Array.from(locMap.values());
+
+            // 4. Gabungkan Users
+            const userMap = new Map();
+            remoteData.users.forEach(u => userMap.set(u.id, u));
+            Object.entries(pendingOps.users).forEach(([id, op]) => {
+                if (op.action === 'delete') userMap.delete(id);
+                else if (op.action === 'upsert' && op.item) userMap.set(id, op.item);
+            });
+            remoteData.users = Array.from(userMap.values());
+
+            // 5. Gabungkan Transactions (Union berdasarkan ID unik agar transaksi user A & user B tidak pernah hilang)
+            const trxMap = new Map();
+            remoteData.transactions.forEach(t => {
+                t.qty = parseInt(t.qty) || 0;
+                trxMap.set(t.id, t);
+            });
+            Object.values(pendingOps.transactions).forEach(t => {
+                if (t && t.id) {
+                    t.qty = parseInt(t.qty) || 0;
+                    trxMap.set(t.id, t);
+                }
+            });
+            remoteData.transactions = Array.from(trxMap.values());
+
+            // 6. Gabungkan Packingan per (productId, brandId)
+            Object.values(pendingOps.packingan).forEach(pOp => {
+                const prod = remoteData.products.find(p => p.id === pOp.productId);
+                if (prod) {
+                    if (!prod.brandPackingan || typeof prod.brandPackingan !== 'object') {
+                        prod.brandPackingan = {};
+                    }
+                    prod.brandPackingan[pOp.brandId] = { ...pOp.data };
+                }
+            });
+
+            ensureSystemLocations(remoteData);
+            data = remoteData;
+            recalculateProductPackinganTotals();
+            localStorage.setItem('wms_data', JSON.stringify(data));
+            return data;
         }
 
         async function syncToGoogleSheets() {
+            if (isSyncing) {
+                queuedSync = true;
+                return;
+            }
+            isSyncing = true;
+            showSyncIndicator('loading');
+
+            // Snapshot ID operasi yang akan dikirim pada siklus ini
+            const sentProductIds = Object.keys(pendingOps.products);
+            const sentBrandIds = Object.keys(pendingOps.brands);
+            const sentLocIds = Object.keys(pendingOps.locations);
+            const sentUserIds = Object.keys(pendingOps.users);
+            const sentTrxIds = Object.keys(pendingOps.transactions);
+            const sentPackKeys = Object.keys(pendingOps.packingan);
+
             try {
+                // LANGKAH 1: Tarik & gabungkan data terbaru dari server terlebih dahulu (Pull-Before-Push)
+                await pullFromGoogleSheets(true, false);
+
+                // LANGKAH 2: Kirim hasil gabungan yang utuh ke Google Sheets
                 const response = await fetch(GOOGLE_SHEETS_API_URL, {
                     method: 'POST',
                     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -917,6 +1228,17 @@
                 
                 const result = await response.json();
                 if (result.status === 'success') {
+                    // Bersihkan hanya operasi yang sudah berhasil terkirim
+                    sentProductIds.forEach(k => delete pendingOps.products[k]);
+                    sentBrandIds.forEach(k => delete pendingOps.brands[k]);
+                    sentLocIds.forEach(k => delete pendingOps.locations[k]);
+                    sentUserIds.forEach(k => delete pendingOps.users[k]);
+                    sentTrxIds.forEach(k => delete pendingOps.transactions[k]);
+                    sentPackKeys.forEach(k => delete pendingOps.packingan[k]);
+                    persistPendingOps();
+
+                    lastSyncTimestamp = new Date();
+                    updateMultiUserStatusBadges();
                     showSyncIndicator('success');
                 } else {
                     showSyncIndicator('error');
@@ -925,11 +1247,17 @@
             } catch (error) {
                 showSyncIndicator('error');
                 console.error('Fetch Error:', error);
+            } finally {
+                isSyncing = false;
+                if (queuedSync) {
+                    queuedSync = false;
+                    syncToGoogleSheets();
+                }
             }
         }
 
-        async function pullFromGoogleSheets() {
-            showSyncIndicator('loading_pull');
+        async function pullFromGoogleSheets(isPrePush = false, notifyUser = false) {
+            if (!isPrePush) showSyncIndicator('loading_pull');
             try {
                 const response = await fetch(GOOGLE_SHEETS_API_URL);
                 const result = await response.json();
@@ -949,49 +1277,60 @@
                         });
                     }
                     
-                    ensureSystemLocations(result.data);
-                    data = result.data; 
-                    recalculateProductPackinganTotals();
-                    localStorage.setItem('wms_data', JSON.stringify(data)); 
+                    mergeRemoteAndLocalData(result.data);
+                    lastSyncTimestamp = new Date();
+                    updateMultiUserStatusBadges();
                     
-                    showSyncIndicator('success_pull');
-                    
-                    const activeViewEls = document.querySelectorAll('.view-section:not(.hidden)');
-                    if (activeViewEls.length > 0 && currentUser) {
-                        const activeViewId = activeViewEls[0].id.replace('view-', '');
-                        navigate(activeViewId); 
+                    if (!isPrePush) {
+                        showSyncIndicator('success_pull');
+                        if (notifyUser) showToast('Data terbaru berhasil disinkronkan!', 'success');
+                        
+                        // Hindari me-reset form jika user sedang mengetik di input/select
+                        const activeTag = document.activeElement?.tagName;
+                        const isTyping = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
+                        const activeViewEls = document.querySelectorAll('.view-section:not(.hidden)');
+                        if (activeViewEls.length > 0 && currentUser && !isTyping) {
+                            const activeViewId = activeViewEls[0].id.replace('view-', '');
+                            if (activeViewId !== 'transactions' && activeViewId !== 'packingan') {
+                                navigate(activeViewId, true);
+                            } else if (activeViewId === 'transactions') {
+                                updateAvailableStockInfo();
+                            }
+                        }
                     }
+                    return true;
                 }
             } catch (error) {
-                showSyncIndicator('error');
+                if (!isPrePush) showSyncIndicator('error');
                 console.error('Pull Error:', error);
             }
+            return false;
         }
 
         function showSyncIndicator(state) {
             const el = document.getElementById('syncStatus');
             if (!el) return;
             if (state === 'loading') {
-                el.innerHTML = '<i class="fas fa-upload fa-bounce text-blue-500 mr-1.5"></i> Menyimpan...';
-                el.className = "text-xs font-semibold px-3 py-1.5 rounded-full bg-blue-50 text-blue-600 flex items-center";
+                el.innerHTML = '<i class="fas fa-sync fa-spin text-blue-500 mr-1 sm:mr-1.5"></i> <span class="hidden sm:inline">Menyimpan...</span><span class="sm:hidden">Sync...</span>';
+                el.className = "text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-full bg-blue-50 text-blue-600 flex items-center";
             } else if (state === 'loading_pull') {
-                el.innerHTML = '<i class="fas fa-download fa-bounce text-purple-500 mr-1.5"></i> Mengunduh...';
-                el.className = "text-xs font-semibold px-3 py-1.5 rounded-full bg-purple-50 text-purple-600 flex items-center";
+                el.innerHTML = '<i class="fas fa-download fa-bounce text-purple-500 mr-1 sm:mr-1.5"></i> <span class="hidden sm:inline">Mengunduh...</span><span class="sm:hidden">Update...</span>';
+                el.className = "text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-full bg-purple-50 text-purple-600 flex items-center";
             } else if (state === 'success' || state === 'success_pull') {
                 const isPull = state === 'success_pull';
-                el.innerHTML = `<i class="fas fa-check-circle text-green-500 mr-1.5"></i> ${isPull ? 'Data Terupdate' : 'Tersimpan'}`;
-                el.className = "text-xs font-semibold px-3 py-1.5 rounded-full bg-green-50 text-green-600 flex items-center";
+                el.innerHTML = `<i class="fas fa-check-circle text-green-500 mr-1 sm:mr-1.5"></i> ${isPull ? 'Terupdate' : 'Tersimpan'}`;
+                el.className = "text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-full bg-green-50 text-green-600 flex items-center";
                 setTimeout(() => {
-                    el.innerHTML = '<i class="fas fa-cloud text-gray-400 mr-1.5"></i> Terhubung';
-                    el.className = "text-xs font-semibold px-3 py-1.5 rounded-full bg-gray-100 text-gray-500 flex items-center";
+                    el.innerHTML = '<i class="fas fa-shield-alt text-emerald-500 mr-1 sm:mr-1.5"></i> Multi-User Aktif';
+                    el.className = "text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-full bg-gray-100 text-gray-600 flex items-center hover:ring-2 hover:ring-blue-200 transition";
                 }, 3000);
             } else if (state === 'error') {
-                el.innerHTML = '<i class="fas fa-exclamation-triangle text-red-500 mr-1.5"></i> Gagal Sync';
-                el.className = "text-xs font-semibold px-3 py-1.5 rounded-full bg-red-50 text-red-600 flex items-center";
+                el.innerHTML = '<i class="fas fa-exclamation-triangle text-amber-500 mr-1 sm:mr-1.5"></i> Offline / Antre';
+                el.className = "text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-full bg-amber-50 text-amber-700 flex items-center";
             }
         }
 
-        // --- 4. CORE LOGIC (CALCULATIONS & TRANSIT / PACKINGAN BREAKDOWN) ---
+        // --- 5. CORE LOGIC (CALCULATIONS & TRANSIT / PACKINGAN BREAKDOWN) ---
         function getBrandLabel(brandId) {
             if (!brandId || brandId === 'unassigned') return 'Tanpa Brand';
             const b = data.brands.find(x => x.id === brandId);
@@ -1022,12 +1361,10 @@
             return getAvailableStock(productId, null, brandId);
         }
 
-        // Daftar lokasi rak gudang (tidak termasuk sistem Transit & Retur)
         function getRackLocations() {
             return data.locations.filter(l => l.id !== 'loc_transit' && l.id !== 'loc_packingan' && l.id !== 'loc_retur');
         }
 
-        // Total stok produk & brand tertentu yang tersimpan di seluruh Rak Gudang
         function getRackStock(productId, brandId = null) {
             let total = 0;
             getRackLocations().forEach(loc => {
@@ -1037,14 +1374,12 @@
             return total;
         }
 
-        // Stok fisik bruto di area Transit (termasuk migrasi sisa transaksi lama loc_packingan jika ada)
         function getTransitGrossStock(productId, brandId = null) {
             const trs = getAvailableStock(productId, 'loc_transit', brandId);
             const legacyPck = getAvailableStock(productId, 'loc_packingan', brandId);
             return trs + legacyPck;
         }
 
-        // Rincian catatan Packingan (Single, Bundle, Total) - tidak berubah otomatis saat transaksi keluar
         function getPackinganBreakdown(productId, brandId = null) {
             const p = data.products.find(x => x.id === productId);
             if (!p || !p.brandPackingan || typeof p.brandPackingan !== 'object') {
@@ -1065,7 +1400,6 @@
             return { single: aggS, bundle: aggB, total: aggS + aggB };
         }
 
-        // Hitung ulang agregat single/bundle/total di object product dari brandPackingan
         function recalculateProductPackinganTotals() {
             data.products.forEach(p => {
                 if (!p.brandPackingan || typeof p.brandPackingan !== 'object') {
@@ -1083,7 +1417,6 @@
             });
         }
 
-        // Ringkasan lengkap stok real: Rak, Packingan, Transit Real (setelah dikurangi Packingan), Retur, dan Total Fisik
         function getDetailedStockSummary(productId, brandId = null) {
             const rack = getRackStock(productId, brandId);
             const transitGross = getTransitGrossStock(productId, brandId);
@@ -1106,7 +1439,7 @@
             };
         }
 
-        // --- 5. AUTH & NAVIGATION ---
+        // --- 6. AUTH & NAVIGATION ---
         function doLogin() {
             const u = document.getElementById('loginUser').value.trim();
             const p = document.getElementById('loginPass').value;
@@ -1148,11 +1481,22 @@
             navigate('dashboard');
         }
 
-        function navigate(viewId) {
+        function navigate(viewId, silentRefresh = false) {
             document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
             document.querySelectorAll('.menu-item').forEach(el => {
                 el.classList.remove('bg-gray-800', 'border-l-4', 'border-blue-500', 'text-white');
                 el.classList.add('text-gray-300');
+            });
+
+            // Sync Mobile Bottom Navigation Bar state
+            document.querySelectorAll('.bnav-item').forEach(btn => {
+                if (btn.dataset.bnav === viewId) {
+                    btn.classList.add('text-blue-600');
+                    btn.classList.remove('text-gray-500');
+                } else {
+                    btn.classList.remove('text-blue-600');
+                    btn.classList.add('text-gray-500');
+                }
             });
             
             document.getElementById(`view-${viewId}`).classList.remove('hidden');
@@ -1174,7 +1518,11 @@
             };
             document.getElementById('pageTitle').textContent = titles[viewId];
             
-            if (window.innerWidth < 768) toggleSidebar(true);
+            if (!silentRefresh) {
+                if (window.innerWidth < 768) toggleSidebar(true);
+                const mainEl = document.getElementById('mainContent');
+                if (mainEl) mainEl.scrollTop = 0;
+            }
 
             if (viewId === 'dashboard') renderDashboard();
             if (viewId === 'products') renderProducts();
@@ -1252,7 +1600,7 @@
             openModal('userModal');
         }
 
-        // --- 6. VIEW RENDERING ---
+        // --- 7. VIEW RENDERING ---
 
         // DASHBOARD
         function renderDashboard() {
@@ -1292,7 +1640,7 @@
                 fmHtml = '<tr><td colspan="3" class="px-5 py-6 text-center italic text-gray-400">Belum ada data barang keluar</td></tr>';
             } else {
                 sortedProds.forEach(p => {
-                    fmHtml += `<tr class="border-b border-gray-100 hover:bg-gray-50"><td class="px-5 py-3 font-mono text-xs">${p.sku}</td><td class="px-5 py-3 font-medium text-gray-800">${p.name}</td><td class="px-5 py-3 text-right"><span class="bg-red-100 text-red-700 px-2.5 py-1 rounded-lg text-xs font-semibold">${p.qty} Keluar</span></td></tr>`;
+                    fmHtml += `<tr class="border-b border-gray-100 hover:bg-gray-50"><td class="px-4 sm:px-5 py-3 font-mono text-xs">${escapeHtml(p.sku)}</td><td class="px-4 sm:px-5 py-3 font-medium text-gray-800">${escapeHtml(p.name)}</td><td class="px-4 sm:px-5 py-3 text-right"><span class="bg-red-100 text-red-700 px-2.5 py-1 rounded-lg text-xs font-semibold">${p.qty} Keluar</span></td></tr>`;
                 });
             }
             document.getElementById('dashFastMoving').innerHTML = fmHtml;
@@ -1304,6 +1652,7 @@
             const ctx = document.getElementById('transactionChart').getContext('2d');
             if (chartInstance) chartInstance.destroy();
 
+            const dateKeys = [];
             const labels = [];
             const inData = [];
             const outData = [];
@@ -1311,6 +1660,7 @@
             for (let i = 6; i >= 0; i--) {
                 const d = new Date();
                 d.setDate(d.getDate() - i);
+                dateKeys.push(formatLocalDateInput(d));
                 labels.push(d.toLocaleDateString('id-ID', {day: 'numeric', month: 'short'}));
                 inData.push(0);
                 outData.push(0);
@@ -1318,8 +1668,9 @@
 
             data.transactions.forEach(t => {
                 const d = new Date(t.date);
-                const dStr = d.toLocaleDateString('id-ID', {day: 'numeric', month: 'short'});
-                const idx = labels.indexOf(dStr);
+                if (isNaN(d.getTime())) return;
+                const dKey = formatLocalDateInput(d);
+                const idx = dateKeys.indexOf(dKey);
                 if (idx !== -1) {
                     if (t.type === 'in') inData[idx] += t.qty;
                     if (t.type === 'out') outData[idx] += t.qty;
@@ -1371,7 +1722,7 @@
                 } else {
                     brandBadgesHtml = `<div class="flex flex-wrap gap-1">` + Array.from(brandIds).map(bid => {
                         const bStock = getTotalStock(p.id, bid);
-                        return `<span onclick="showBrandDetail('${bid}')" class="cursor-pointer inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-100 hover:bg-indigo-100 transition">${getBrandLabel(bid)} (${bStock})</span>`;
+                        return `<span onclick="showBrandDetail('${bid}')" class="cursor-pointer inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-100 hover:bg-indigo-100 transition">${escapeHtml(getBrandLabel(bid))} (${bStock})</span>`;
                     }).join('') + `</div>`;
                 }
 
@@ -1391,20 +1742,20 @@
                 const tr = document.createElement('tr');
                 tr.className = 'border-b border-gray-100 hover:bg-gray-50 transition';
                 let actBtn = currentUser.role === 'admin' ? 
-                    `<button type="button" onclick="editProduct('${p.id}')" class="text-blue-500 hover:text-blue-700 p-1.5 mr-1"><i class="fas fa-edit"></i></button>
-                     <button type="button" onclick="deleteProduct('${p.id}')" class="text-red-500 hover:text-red-700 p-1.5"><i class="fas fa-trash"></i></button>` : '-';
+                    `<button type="button" onclick="editProduct('${p.id}')" class="text-blue-500 hover:text-blue-700 p-2 mr-1"><i class="fas fa-edit"></i></button>
+                     <button type="button" onclick="deleteProduct('${p.id}')" class="text-red-500 hover:text-red-700 p-2"><i class="fas fa-trash"></i></button>` : '-';
                 
                 tr.innerHTML = `
-                    <td class="px-5 py-3.5 font-mono text-xs font-semibold text-gray-900">${p.sku}</td>
-                    <td class="px-5 py-3.5 font-medium text-gray-800">${p.name}</td>
-                    <td class="px-5 py-3.5">${brandBadgesHtml}</td>
-                    <td class="px-5 py-3.5">${breakdownHtml}</td>
-                    <td class="px-5 py-3.5 text-center">
-                        <span onclick="showProductStockDetail('${p.id}')" title="Klik untuk lihat detail lengkap Rak, Packingan & Lokasi Transit" class="inline-flex items-center justify-center bg-blue-100 text-blue-800 px-4 py-1.5 rounded-full font-bold cursor-pointer hover:bg-blue-200 hover:shadow-sm transition group">
+                    <td class="px-4 sm:px-5 py-3.5 font-mono text-xs font-semibold text-gray-900 whitespace-nowrap">${escapeHtml(p.sku)}</td>
+                    <td class="px-4 sm:px-5 py-3.5 font-medium text-gray-800 min-w-[140px]">${escapeHtml(p.name)}</td>
+                    <td class="px-4 sm:px-5 py-3.5 min-w-[130px]">${brandBadgesHtml}</td>
+                    <td class="px-4 sm:px-5 py-3.5 min-w-[200px]">${breakdownHtml}</td>
+                    <td class="px-4 sm:px-5 py-3.5 text-center">
+                        <span onclick="showProductStockDetail('${p.id}')" title="Klik untuk lihat detail lengkap Rak, Packingan & Lokasi Transit" class="inline-flex items-center justify-center bg-blue-100 text-blue-800 px-3.5 py-1.5 rounded-full font-bold cursor-pointer hover:bg-blue-200 active:scale-95 transition group">
                             ${summary.totalPhysical} <i class="fas fa-search-location ml-2 text-blue-400 group-hover:text-blue-600"></i>
                         </span>
                     </td>
-                    <td class="px-5 py-3.5 text-center admin-only ${currentUser.role === 'admin' ? '' : 'hidden'}">${actBtn}</td>
+                    <td class="px-4 sm:px-5 py-3.5 text-center whitespace-nowrap admin-only ${currentUser.role === 'admin' ? '' : 'hidden'}">${actBtn}</td>
                 `;
                 tbody.appendChild(tr);
             });
@@ -1422,22 +1773,21 @@
 
             const overall = getDetailedStockSummary(prod.id, null);
 
-            // Ringkasan Otomatis Lengkap (Rak, Packingan, Lokasi Transit Real)
             listDiv.innerHTML += `
-                <div class="grid grid-cols-3 gap-2.5 mb-4">
-                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">
+                <div class="grid grid-cols-3 gap-2 mb-4">
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 sm:p-3 text-center">
                         <span class="block text-[10px] uppercase font-bold text-slate-500">Stok Rak</span>
-                        <span class="text-lg font-extrabold text-slate-800">${overall.rack}</span>
+                        <span class="text-base sm:text-lg font-extrabold text-slate-800">${overall.rack}</span>
                     </div>
-                    <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-center">
+                    <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 sm:p-3 text-center">
                         <span class="block text-[10px] uppercase font-bold text-emerald-700">Packingan</span>
-                        <span class="text-lg font-extrabold text-emerald-700">${overall.packTotal}</span>
-                        <span class="block text-[10px] text-emerald-600">${overall.packSingle} Single • ${overall.packBundle} Bundle</span>
+                        <span class="text-base sm:text-lg font-extrabold text-emerald-700">${overall.packTotal}</span>
+                        <span class="block text-[10px] text-emerald-600">${overall.packSingle}S • ${overall.packBundle}B</span>
                     </div>
-                    <div class="bg-cyan-50 border border-cyan-200 rounded-xl p-3 text-center">
+                    <div class="bg-cyan-50 border border-cyan-200 rounded-xl p-2.5 sm:p-3 text-center">
                         <span class="block text-[10px] uppercase font-bold text-cyan-700">Transit (Real)</span>
-                        <span class="text-lg font-extrabold text-cyan-800">${overall.transitRealDisplay}</span>
-                        <span class="block text-[10px] text-cyan-700">Bruto: ${overall.transitGross} − Pack: ${overall.packTotal}${overall.transitRealDiff < 0 ? ` (Selisih ${overall.transitRealDiff})` : ''}</span>
+                        <span class="text-base sm:text-lg font-extrabold text-cyan-800">${overall.transitRealDisplay}</span>
+                        <span class="block text-[10px] text-cyan-700">Bruto: ${overall.transitGross} − Pack: ${overall.packTotal}${overall.transitRealDiff < 0 ? ` (${overall.transitRealDiff})` : ''}</span>
                     </div>
                 </div>
             `;
@@ -1445,23 +1795,22 @@
             let hasDetail = false;
             const brandKeys = [...data.brands.map(b => b.id), 'unassigned'];
 
-            // 1. Rincian per Lokasi Rak & Retur
             data.locations.filter(l => l.id !== 'loc_transit').forEach(loc => {
                 brandKeys.forEach(bKey => {
                     const stock = getAvailableStock(prod.id, loc.id, bKey);
                     if (stock > 0) {
                         hasDetail = true;
                         const sysBadge = loc.isSystem ? `<span class="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded uppercase ml-2 border border-amber-200 font-bold">System</span>` : '';
-                        const brandName = getBrandLabel(bKey);
+                        const brandName = escapeHtml(getBrandLabel(bKey));
                         
                         listDiv.innerHTML += `
                             <div class="flex justify-between items-center bg-white p-3 rounded-xl border border-gray-200 shadow-sm">
                                 <div>
                                     <div class="flex items-center flex-wrap gap-1.5">
                                         <span class="bg-indigo-100 text-indigo-800 text-xs font-bold px-2 py-0.5 rounded-md"><i class="fas fa-tag mr-1"></i>${brandName}</span>
-                                        <span class="font-bold text-gray-800 text-sm">${loc.name}</span> ${sysBadge}
+                                        <span class="font-bold text-gray-800 text-sm">${escapeHtml(loc.name)}</span> ${sysBadge}
                                     </div>
-                                    <div class="text-xs text-gray-500 font-mono mt-1"><i class="fas fa-hashtag text-gray-300"></i> ${loc.code}</div>
+                                    <div class="text-xs text-gray-500 font-mono mt-1"><i class="fas fa-hashtag text-gray-300"></i> ${escapeHtml(loc.code)}</div>
                                 </div>
                                 <span class="bg-blue-50 border border-blue-100 text-blue-700 text-base font-extrabold px-4 py-1.5 rounded-xl">
                                     ${stock}
@@ -1472,12 +1821,11 @@
                 });
             });
 
-            // 2. Rincian Area Transit & Packingan per Brand
             brandKeys.forEach(bKey => {
                 const bSum = getDetailedStockSummary(prod.id, bKey);
                 if (bSum.transitGross > 0 || bSum.packTotal > 0) {
                     hasDetail = true;
-                    const brandName = getBrandLabel(bKey);
+                    const brandName = escapeHtml(getBrandLabel(bKey));
                     listDiv.innerHTML += `
                         <div class="bg-cyan-50/40 p-3 rounded-xl border border-cyan-200 shadow-sm space-y-2">
                             <div class="flex justify-between items-center">
@@ -1525,9 +1873,12 @@
                 const idx = data.products.findIndex(p => p.id === id);
                 data.products[idx].sku = sku;
                 data.products[idx].name = name;
+                pendingOps.products[id] = { action: 'upsert', item: data.products[idx], ts: Date.now() };
                 showToast('Produk berhasil diperbarui.', 'success');
             } else {
-                data.products.push({ id: 'P-' + Date.now(), sku, name, single: 0, bundle: 0, total: 0, brandPackingan: {} });
+                const newProd = { id: generateUniqueId('P'), sku, name, single: 0, bundle: 0, total: 0, brandPackingan: {} };
+                data.products.push(newProd);
+                pendingOps.products[newProd.id] = { action: 'upsert', item: newProd, ts: Date.now() };
                 showToast('Produk baru berhasil ditambahkan.', 'success');
             }
             saveData();
@@ -1537,6 +1888,7 @@
 
         function editProduct(id) {
             const p = data.products.find(x => x.id === id);
+            if (!p) return;
             document.getElementById('productModalTitle').textContent = 'Edit Produk';
             document.getElementById('prodId').value = p.id;
             document.getElementById('prodSku').value = p.sku;
@@ -1547,6 +1899,7 @@
         function deleteProduct(id) {
             showConfirm('Hapus produk ini? Riwayat transaksinya akan tetap ada.', () => {
                 data.products = data.products.filter(x => x.id !== id);
+                pendingOps.products[id] = { action: 'delete', ts: Date.now() };
                 saveData();
                 renderProducts();
                 showToast('Produk berhasil dihapus.', 'success');
@@ -1564,22 +1917,22 @@
                 let acts = '';
                 if (isAdmin && !isSystem) {
                     acts = `<div class="mt-4 pt-3 border-t border-gray-100 flex justify-end space-x-2">
-                                <button type="button" onclick="event.stopPropagation(); editLocation('${l.id}')" class="text-xs font-medium text-blue-600 hover:bg-blue-50 px-2.5 py-1.5 rounded-lg border border-blue-200 transition">Edit</button>
-                                <button type="button" onclick="event.stopPropagation(); deleteLocation('${l.id}')" class="text-xs font-medium text-red-600 hover:bg-red-50 px-2.5 py-1.5 rounded-lg border border-red-200 transition">Hapus</button>
+                                <button type="button" onclick="event.stopPropagation(); editLocation('${l.id}')" class="text-xs font-medium text-blue-600 hover:bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-200 transition">Edit</button>
+                                <button type="button" onclick="event.stopPropagation(); deleteLocation('${l.id}')" class="text-xs font-medium text-red-600 hover:bg-red-50 px-3 py-1.5 rounded-lg border border-red-200 transition">Hapus</button>
                             </div>`;
                 }
 
                 const badge = isSystem ? `<span class="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded font-bold uppercase ml-2">System</span>` : '';
 
                 const div = document.createElement('div');
-                div.className = `bg-white p-5 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition cursor-pointer relative ${isSystem ? 'bg-gray-50/80' : ''}`;
+                div.className = `bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md active:scale-[0.99] transition cursor-pointer relative ${isSystem ? 'bg-gray-50/80' : ''}`;
                 div.setAttribute('onclick', `showLocationDetail('${l.id}')`);
                 div.innerHTML = `
                     <div class="flex items-start justify-between mb-2">
-                        <h4 class="font-bold text-gray-800 text-base flex items-center">${l.name} ${badge}</h4>
-                        <div class="bg-gray-100 text-gray-600 text-xs px-2.5 py-1 rounded-lg font-mono">${l.code}</div>
+                        <h4 class="font-bold text-gray-800 text-base flex items-center">${escapeHtml(l.name)} ${badge}</h4>
+                        <div class="bg-gray-100 text-gray-600 text-xs px-2.5 py-1 rounded-lg font-mono">${escapeHtml(l.code)}</div>
                     </div>
-                    <p class="text-sm text-gray-500 mb-2 min-h-[40px]">${l.desc || 'Tidak ada deskripsi'}</p>
+                    <p class="text-sm text-gray-500 mb-2 min-h-[36px]">${escapeHtml(l.desc) || 'Tidak ada deskripsi'}</p>
                     ${acts}
                 `;
                 grid.appendChild(div);
@@ -1600,9 +1953,12 @@
                 data.locations[idx].code = code;
                 data.locations[idx].name = name;
                 data.locations[idx].desc = desc;
+                pendingOps.locations[id] = { action: 'upsert', item: data.locations[idx], ts: Date.now() };
                 showToast('Lokasi berhasil diperbarui.', 'success');
             } else {
-                data.locations.push({ id: 'L-' + Date.now(), code, name, desc, isSystem: false });
+                const newLoc = { id: generateUniqueId('L'), code, name, desc, isSystem: false };
+                data.locations.push(newLoc);
+                pendingOps.locations[newLoc.id] = { action: 'upsert', item: newLoc, ts: Date.now() };
                 showToast('Lokasi baru berhasil ditambahkan.', 'success');
             }
             saveData();
@@ -1612,7 +1968,7 @@
 
         function editLocation(id) {
             const l = data.locations.find(x => x.id === id);
-            if (l.isSystem) return;
+            if (!l || l.isSystem) return;
             document.getElementById('locationModalTitle').textContent = 'Edit Lokasi';
             document.getElementById('locId').value = l.id;
             document.getElementById('locCode').value = l.code;
@@ -1623,9 +1979,10 @@
 
         function deleteLocation(id) {
             const l = data.locations.find(x => x.id === id);
-            if (l.isSystem) { showToast('Lokasi sistem tidak dapat dihapus!', 'error'); return; }
+            if (!l || l.isSystem) { showToast('Lokasi sistem tidak dapat dihapus!', 'error'); return; }
             showConfirm('Hapus lokasi penyimpanan ini?', () => {
                 data.locations = data.locations.filter(x => x.id !== id);
+                pendingOps.locations[id] = { action: 'delete', ts: Date.now() };
                 saveData();
                 renderLocations();
                 showToast('Lokasi berhasil dihapus.', 'success');
@@ -1662,14 +2019,14 @@
                             <div class="flex justify-between items-center bg-gray-50 p-3 rounded-xl border border-gray-100">
                                 <div>
                                     <div>
-                                        <span class="font-bold text-gray-800 text-sm">${p.sku}</span> - <span class="text-sm text-gray-600">${p.name}</span>
+                                        <span class="font-bold text-gray-800 text-sm">${escapeHtml(p.sku)}</span> - <span class="text-sm text-gray-600">${escapeHtml(p.name)}</span>
                                     </div>
                                     <div class="mt-1">
-                                        <span class="text-[11px] bg-indigo-50 text-indigo-700 border border-indigo-100 px-2 py-0.5 rounded font-semibold"><i class="fas fa-tag mr-1"></i>${getBrandLabel(bKey)}</span>
+                                        <span class="text-[11px] bg-indigo-50 text-indigo-700 border border-indigo-100 px-2 py-0.5 rounded font-semibold"><i class="fas fa-tag mr-1"></i>${escapeHtml(getBrandLabel(bKey))}</span>
                                     </div>
                                     ${extraTransitInfo}
                                 </div>
-                                <span class="bg-blue-100 text-blue-800 text-xs font-bold px-2.5 py-1 rounded-lg">Qty: ${stock}</span>
+                                <span class="bg-blue-100 text-blue-800 text-xs font-bold px-2.5 py-1 rounded-lg shrink-0">Qty: ${stock}</span>
                             </div>
                         `;
                     }
@@ -1723,8 +2080,8 @@
                     acts = `<div class="mt-4 pt-3 border-t border-gray-100 flex justify-between items-center">
                                 <span class="text-xs text-indigo-600 font-semibold"><i class="fas fa-eye mr-1"></i> Lihat Detail</span>
                                 <div class="space-x-1.5">
-                                    <button type="button" onclick="event.stopPropagation(); editBrand('${b.id}')" class="text-xs font-medium text-blue-600 hover:bg-blue-50 px-2.5 py-1.5 rounded-lg border border-blue-200 transition">Edit</button>
-                                    <button type="button" onclick="event.stopPropagation(); deleteBrand('${b.id}')" class="text-xs font-medium text-red-600 hover:bg-red-50 px-2.5 py-1.5 rounded-lg border border-red-200 transition">Hapus</button>
+                                    <button type="button" onclick="event.stopPropagation(); editBrand('${b.id}')" class="text-xs font-medium text-blue-600 hover:bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-200 transition">Edit</button>
+                                    <button type="button" onclick="event.stopPropagation(); deleteBrand('${b.id}')" class="text-xs font-medium text-red-600 hover:bg-red-50 px-3 py-1.5 rounded-lg border border-red-200 transition">Hapus</button>
                                 </div>
                             </div>`;
                 } else {
@@ -1734,15 +2091,15 @@
                 }
 
                 const div = document.createElement('div');
-                div.className = 'bg-white p-5 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md hover:border-indigo-200 transition cursor-pointer flex flex-col justify-between';
+                div.className = 'bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md hover:border-indigo-200 active:scale-[0.99] transition cursor-pointer flex flex-col justify-between';
                 div.setAttribute('onclick', `showBrandDetail('${b.id}')`);
                 div.innerHTML = `
                     <div>
                         <div class="flex items-start justify-between mb-2">
-                            <h4 class="font-bold text-gray-800 text-base">${b.name}</h4>
-                            <span class="bg-indigo-50 text-indigo-700 border border-indigo-100 text-xs px-2.5 py-1 rounded-lg font-mono font-bold">${b.code}</span>
+                            <h4 class="font-bold text-gray-800 text-base">${escapeHtml(b.name)}</h4>
+                            <span class="bg-indigo-50 text-indigo-700 border border-indigo-100 text-xs px-2.5 py-1 rounded-lg font-mono font-bold">${escapeHtml(b.code)}</span>
                         </div>
-                        <p class="text-xs text-gray-500 mb-4 line-clamp-2 min-h-[32px]">${b.desc || 'Tidak ada keterangan'}</p>
+                        <p class="text-xs text-gray-500 mb-4 line-clamp-2 min-h-[32px]">${escapeHtml(b.desc) || 'Tidak ada keterangan'}</p>
                         
                         <div class="grid grid-cols-3 gap-2 bg-gray-50 p-2.5 rounded-xl border border-gray-100 text-center">
                             <div>
@@ -1779,15 +2136,17 @@
                 data.brands[idx].code = code;
                 data.brands[idx].name = name;
                 data.brands[idx].desc = desc;
+                pendingOps.brands[id] = { action: 'upsert', item: data.brands[idx], ts: Date.now() };
                 showToast('Data Brand berhasil diperbarui.', 'success');
             } else {
-                const newBrand = { id: 'BRD-' + Date.now(), code, name, desc };
+                const newBrand = { id: generateUniqueId('BRD'), code, name, desc };
                 data.brands.push(newBrand);
+                pendingOps.brands[newBrand.id] = { action: 'upsert', item: newBrand, ts: Date.now() };
                 showToast('Brand baru berhasil ditambahkan.', 'success');
                 
                 const trxBrandSel = document.getElementById('trxBrand');
                 if (trxBrandSel) {
-                    trxBrandSel.innerHTML = '<option value="">-- Pilih Brand Pemilik --</option>' + data.brands.map(b => `<option value="${b.id}">${b.code} - ${b.name}</option>`).join('');
+                    trxBrandSel.innerHTML = '<option value="">-- Pilih Brand Pemilik --</option>' + data.brands.map(b => `<option value="${b.id}">${escapeHtml(b.code)} - ${escapeHtml(b.name)}</option>`).join('');
                     trxBrandSel.value = newBrand.id;
                 }
             }
@@ -1811,6 +2170,7 @@
         function deleteBrand(id) {
             showConfirm('Hapus Brand ini? Riwayat transaksi lama tetap tersimpan.', () => {
                 data.brands = data.brands.filter(x => x.id !== id);
+                pendingOps.brands[id] = { action: 'delete', ts: Date.now() };
                 saveData();
                 renderBrands();
                 showToast('Brand berhasil dihapus.', 'success');
@@ -1863,7 +2223,7 @@
                         if (locStock > 0) {
                             locBadges += `
                                 <span class="inline-flex items-center bg-blue-50 text-blue-800 border border-blue-200 px-2.5 py-1 rounded-lg text-xs font-semibold">
-                                    <i class="fas fa-map-marker-alt text-red-500 mr-1.5"></i> ${loc.name}: <strong class="ml-1">${locStock}</strong>
+                                    <i class="fas fa-map-marker-alt text-red-500 mr-1.5"></i> ${escapeHtml(loc.name)}: <strong class="ml-1">${locStock}</strong>
                                 </span>`;
                         }
                     });
@@ -1890,8 +2250,8 @@
                         <div class="p-4 rounded-xl border border-gray-200 bg-gray-50/50 hover:bg-white transition flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div>
                                 <div class="flex items-center space-x-2">
-                                    <span class="font-mono text-xs font-bold bg-gray-200 text-gray-800 px-2 py-0.5 rounded">${prod.sku}</span>
-                                    <h5 class="font-bold text-gray-900 text-sm sm:text-base">${prod.name}</h5>
+                                    <span class="font-mono text-xs font-bold bg-gray-200 text-gray-800 px-2 py-0.5 rounded">${escapeHtml(prod.sku)}</span>
+                                    <h5 class="font-bold text-gray-900 text-sm sm:text-base">${escapeHtml(prod.name)}</h5>
                                 </div>
                                 <div class="mt-2 flex flex-wrap items-center gap-1.5">
                                     <span class="text-xs text-gray-500 mr-1">Rincian:</span>
@@ -1925,22 +2285,22 @@
             if (tabName === 'stock') {
                 stockTab.classList.remove('hidden');
                 histTab.classList.add('hidden');
-                btnStock.className = 'py-3 px-4 text-sm font-bold border-b-2 border-indigo-600 text-indigo-600 transition';
-                btnHist.className = 'py-3 px-4 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700 transition';
+                btnStock.className = 'py-3 px-3 sm:px-4 text-xs sm:text-sm font-bold border-b-2 border-indigo-600 text-indigo-600 transition';
+                btnHist.className = 'py-3 px-3 sm:px-4 text-xs sm:text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700 transition';
             } else {
                 stockTab.classList.add('hidden');
                 histTab.classList.remove('hidden');
-                btnHist.className = 'py-3 px-4 text-sm font-bold border-b-2 border-indigo-600 text-indigo-600 transition';
-                btnStock.className = 'py-3 px-4 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700 transition';
+                btnHist.className = 'py-3 px-3 sm:px-4 text-xs sm:text-sm font-bold border-b-2 border-indigo-600 text-indigo-600 transition';
+                btnStock.className = 'py-3 px-3 sm:px-4 text-xs sm:text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700 transition';
             }
         }
 
         function filterBrandModalHistory(typeFilter) {
             document.querySelectorAll('.bhist-filter').forEach(btn => {
                 if (btn.dataset.bfilter === typeFilter) {
-                    btn.className = 'bhist-filter px-3 py-1 rounded-full text-xs font-semibold bg-indigo-600 text-white';
+                    btn.className = 'bhist-filter px-3 py-1.5 rounded-full text-xs font-semibold bg-indigo-600 text-white';
                 } else {
-                    btn.className = 'bhist-filter px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200';
+                    btn.className = 'bhist-filter px-3 py-1.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200';
                 }
             });
 
@@ -1965,24 +2325,24 @@
                 let flow = '';
                 if (t.type === 'in') {
                     badge = '<span class="bg-green-100 text-green-800 px-2 py-0.5 rounded text-xs font-bold">Masuk</span>';
-                    flow = `<span class="text-green-600 font-semibold">&rarr; ${toL ? toL.name : '?'}</span>`;
+                    flow = `<span class="text-green-600 font-semibold">&rarr; ${escapeHtml(toL ? toL.name : '?')}</span>`;
                 } else if (t.type === 'out') {
                     badge = '<span class="bg-red-100 text-red-800 px-2 py-0.5 rounded text-xs font-bold">Keluar</span>';
-                    flow = `<span class="text-red-600 font-semibold">${fromL ? fromL.name : '?'} &rarr;</span>`;
+                    flow = `<span class="text-red-600 font-semibold">${escapeHtml(fromL ? fromL.name : '?')} &rarr;</span>`;
                 } else {
                     badge = '<span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded text-xs font-bold">Pindah</span>';
-                    flow = `${fromL ? fromL.name : '?'} &rarr; ${toL ? toL.name : '?'}`;
+                    flow = `${escapeHtml(fromL ? fromL.name : '?')} &rarr; ${escapeHtml(toL ? toL.name : '?')}`;
                 }
 
                 const d = new Date(t.date);
                 tbody.innerHTML += `
                     <tr class="border-b border-gray-100 hover:bg-gray-50">
-                        <td class="px-3.5 py-2.5 text-xs text-gray-500 whitespace-nowrap">${d.toLocaleDateString('id-ID')} ${d.getHours()}:${d.getMinutes().toString().padStart(2, '0')}</td>
+                        <td class="px-3.5 py-2.5 text-xs text-gray-500 whitespace-nowrap">${d.toLocaleDateString('id-ID')} ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}</td>
                         <td class="px-3.5 py-2.5">${badge}</td>
-                        <td class="px-3.5 py-2.5 text-xs font-medium text-gray-800">${prod ? `${prod.sku} - ${prod.name}` : '-'}</td>
+                        <td class="px-3.5 py-2.5 text-xs font-medium text-gray-800">${prod ? `${escapeHtml(prod.sku)} - ${escapeHtml(prod.name)}` : '-'}</td>
                         <td class="px-3.5 py-2.5 text-center font-bold text-gray-800">${t.qty}</td>
                         <td class="px-3.5 py-2.5 text-xs">${flow}</td>
-                        <td class="px-3.5 py-2.5 text-xs italic text-gray-500">${t.note || '-'}</td>
+                        <td class="px-3.5 py-2.5 text-xs italic text-gray-500">${escapeHtml(t.note) || '-'}</td>
                     </tr>
                 `;
             });
@@ -1995,10 +2355,10 @@
             handleTrxTypeChange();
             
             const bSel = document.getElementById('trxBrand');
-            bSel.innerHTML = '<option value="">-- Pilih Brand Pemilik --</option>' + data.brands.map(b => `<option value="${b.id}">${b.code} - ${b.name}</option>`).join('');
+            bSel.innerHTML = '<option value="">-- Pilih Brand Pemilik --</option>' + data.brands.map(b => `<option value="${b.id}">${escapeHtml(b.code)} - ${escapeHtml(b.name)}</option>`).join('');
 
             const pSel = document.getElementById('trxProduct');
-            pSel.innerHTML = '<option value="">-- Pilih Produk --</option>' + data.products.map(p => `<option value="${p.id}">${p.sku} - ${p.name}</option>`).join('');
+            pSel.innerHTML = '<option value="">-- Pilih Produk --</option>' + data.products.map(p => `<option value="${p.id}">${escapeHtml(p.sku)} - ${escapeHtml(p.name)}</option>`).join('');
             
             document.getElementById('stockInfo').classList.add('hidden');
         }
@@ -2017,15 +2377,14 @@
             fromSel.required = false;
             toSel.required = false;
             info.classList.add('hidden');
-            info.dataset.max = "";
 
             const allLocOpts = '<option value="">-- Pilih Lokasi --</option>' +
-                data.locations.map(l => `<option value="${l.id}">${l.code} - ${l.name}</option>`).join('');
+                data.locations.map(l => `<option value="${l.id}">${escapeHtml(l.code)} - ${escapeHtml(l.name)}</option>`).join('');
 
             const inboundLocOpts = '<option value="">-- Pilih Lokasi Rak / Retur --</option>' +
                 data.locations
                     .filter(l => l.id !== 'loc_transit')
-                    .map(l => `<option value="${l.id}">${l.code} - ${l.name}</option>`)
+                    .map(l => `<option value="${l.id}">${escapeHtml(l.code)} - ${escapeHtml(l.name)}</option>`)
                     .join('');
 
             if (t === 'in') {
@@ -2037,7 +2396,7 @@
                 lblFrom.textContent = 'Sumber Pengambilan Stok';
                 fromSel.innerHTML =
                     '<option value="AUTO_TRANSIT_FIRST">Otomatis (Prioritas Lokasi Transit &rarr; Rak Gudang)</option>' +
-                    data.locations.map(l => `<option value="${l.id}">${l.code} - ${l.name}</option>`).join('');
+                    data.locations.map(l => `<option value="${l.id}">${escapeHtml(l.code)} - ${escapeHtml(l.name)}</option>`).join('');
                 fromSel.value = 'AUTO_TRANSIT_FIRST';
                 from.classList.remove('hidden');
                 fromSel.required = true;
@@ -2054,6 +2413,24 @@
             }
         }
 
+        function computeMaxAvailableForSelection(type, brandId, pid, locid) {
+            if (!brandId || !pid) return 0;
+            if (type === 'out') {
+                if (locid === 'AUTO_TRANSIT_FIRST') {
+                    return Math.max(0, getTransitGrossStock(pid, brandId)) + getRackStock(pid, brandId);
+                } else if (locid) {
+                    return locid === 'loc_transit'
+                        ? Math.max(0, getTransitGrossStock(pid, brandId))
+                        : getAvailableStock(pid, locid, brandId);
+                }
+            } else if (type === 'move' && locid) {
+                return locid === 'loc_transit'
+                    ? Math.max(0, getTransitGrossStock(pid, brandId))
+                    : getAvailableStock(pid, locid, brandId);
+            }
+            return 0;
+        }
+
         function updateAvailableStockInfo() {
             const type = document.getElementById('trxType').value;
             const brandId = document.getElementById('trxBrand').value;
@@ -2063,11 +2440,10 @@
 
             if (!brandId || !pid) {
                 info.classList.add('hidden');
-                info.dataset.max = "";
                 return;
             }
 
-            const brandName = getBrandLabel(brandId);
+            const brandName = escapeHtml(getBrandLabel(brandId));
 
             if (type === 'out') {
                 if (locid === 'AUTO_TRANSIT_FIRST') {
@@ -2083,41 +2459,36 @@
                         </div>
                     `;
                     info.classList.remove('hidden');
-                    info.dataset.max = totalSellable;
                     info.className = totalSellable === 0
                         ? "text-sm text-red-600 mt-2 bg-red-50 p-3 rounded-xl border border-red-100"
                         : "text-sm text-blue-700 mt-2 bg-blue-50 p-3 rounded-xl border border-blue-100";
                 } else if (locid) {
-                    const avail = locid === 'loc_transit'
-                        ? Math.max(0, getTransitGrossStock(pid, brandId))
-                        : getAvailableStock(pid, locid, brandId);
+                    const avail = computeMaxAvailableForSelection(type, brandId, pid, locid);
                     info.innerHTML = `<i class="fas fa-info-circle mr-1.5"></i> Stok <strong>${brandName}</strong> di lokasi ini: <strong>${avail}</strong>`;
                     info.classList.remove('hidden');
-                    info.dataset.max = avail;
                     info.className = avail === 0
                         ? "text-sm text-red-600 mt-2 bg-red-50 p-3 rounded-xl border border-red-100"
                         : "text-sm text-blue-700 mt-2 bg-blue-50 p-3 rounded-xl border border-blue-100";
                 } else {
                     info.classList.add('hidden');
-                    info.dataset.max = "";
                 }
             } else if (type === 'move' && locid) {
-                const avail = locid === 'loc_transit'
-                    ? Math.max(0, getTransitGrossStock(pid, brandId))
-                    : getAvailableStock(pid, locid, brandId);
+                const avail = computeMaxAvailableForSelection(type, brandId, pid, locid);
                 info.innerHTML = `<i class="fas fa-info-circle mr-1.5"></i> Stok <strong>${brandName}</strong> di lokasi asal: <strong>${avail}</strong>`;
                 info.classList.remove('hidden');
-                info.dataset.max = avail;
                 info.className = avail === 0
                     ? "text-sm text-red-600 mt-2 bg-red-50 p-3 rounded-xl border border-red-100"
                     : "text-sm text-blue-700 mt-2 bg-blue-50 p-3 rounded-xl border border-blue-100";
             } else {
                 info.classList.add('hidden');
-                info.dataset.max = "";
             }
         }
 
-        function submitTransaction() {
+        let isSubmittingTrx = false;
+
+        async function submitTransaction() {
+            if (isSubmittingTrx) return;
+
             const type = document.getElementById('trxType').value;
             const brandId = document.getElementById('trxBrand').value;
             const prod = document.getElementById('trxProduct').value;
@@ -2143,24 +2514,11 @@
                 return;
             }
 
-            if (type === 'in') {
-                if (!toLoc) {
-                    showToast('Silakan pilih lokasi rak tujuan!', 'warning');
-                    return;
-                }
-                data.transactions.push({
-                    id: 'TRX-' + Date.now(),
-                    date: new Date().toISOString(),
-                    type: 'in',
-                    productId: prod,
-                    brandId: brandId,
-                    qty: qty,
-                    fromLoc: '',
-                    toLoc: toLoc,
-                    note: note,
-                    user: currentUser.username
-                });
-            } else if (type === 'move') {
+            if (type === 'in' && !toLoc) {
+                showToast('Silakan pilih lokasi rak tujuan!', 'warning');
+                return;
+            }
+            if (type === 'move') {
                 if (!fromLoc || !toLoc) {
                     showToast('Lokasi asal dan tujuan wajib dipilih!', 'warning');
                     return;
@@ -2169,99 +2527,144 @@
                     showToast('Lokasi asal dan tujuan tidak boleh sama!', 'warning');
                     return;
                 }
-                const maxStok = parseInt(document.getElementById('stockInfo').dataset.max || 0);
-                if (qty > maxStok) {
-                    showToast(`Stok Brand Tidak Cukup! Maksimal stok di lokasi asal hanya: ${maxStok}.`, 'error');
-                    return;
-                }
-                data.transactions.push({
-                    id: 'TRX-' + Date.now(),
-                    date: new Date().toISOString(),
-                    type: 'move',
-                    productId: prod,
-                    brandId: brandId,
-                    qty: qty,
-                    fromLoc: fromLoc,
-                    toLoc: toLoc,
-                    note: note,
-                    user: currentUser.username
-                });
-            } else if (type === 'out') {
-                const maxStok = parseInt(document.getElementById('stockInfo').dataset.max || 0);
-                if (qty > maxStok) {
-                    showToast(`Stok Brand Tidak Cukup! Maksimal stok siap jual untuk brand ini hanya: ${maxStok}.`, 'error');
-                    return;
+            }
+
+            const submitBtn = document.getElementById('btnSubmitTrx');
+            isSubmittingTrx = true;
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1.5"></i> Memverifikasi & Menyimpan...';
+            }
+
+            try {
+                // Untuk transaksi keluar/pindah, tarik data server terbaru dulu agar stok user lain ikut terhitung
+                if ((type === 'out' || type === 'move') && navigator.onLine) {
+                    await pullFromGoogleSheets(true, false);
+                    updateAvailableStockInfo();
                 }
 
-                const nowIso = new Date().toISOString();
-                const baseId = Date.now();
-
-                if (fromLoc === 'AUTO_TRANSIT_FIRST') {
-                    let remaining = qty;
-                    let stepIdx = 0;
-
-                    // 1. Prioritas utama: potong stok dari Lokasi Transit
-                    const transitAvail = Math.max(0, getTransitGrossStock(prod, brandId));
-                    if (transitAvail > 0 && remaining > 0) {
-                        const takeTransit = Math.min(transitAvail, remaining);
-                        data.transactions.push({
-                            id: `TRX-${baseId}-${stepIdx++}`,
-                            date: nowIso,
-                            type: 'out',
-                            productId: prod,
-                            brandId: brandId,
-                            qty: takeTransit,
-                            fromLoc: 'loc_transit',
-                            toLoc: '',
-                            note: note ? `${note} [Auto: Transit]` : 'Penjualan Keluar [Auto: Transit]',
-                            user: currentUser.username
-                        });
-                        remaining -= takeTransit;
+                if (type === 'in') {
+                    const newTrx = {
+                        id: generateUniqueId('TRX'),
+                        date: new Date().toISOString(),
+                        type: 'in',
+                        productId: prod,
+                        brandId: brandId,
+                        qty: qty,
+                        fromLoc: '',
+                        toLoc: toLoc,
+                        note: note,
+                        user: currentUser.username
+                    };
+                    data.transactions.push(newTrx);
+                    pendingOps.transactions[newTrx.id] = newTrx;
+                } else if (type === 'move') {
+                    const maxStok = computeMaxAvailableForSelection(type, brandId, prod, fromLoc);
+                    if (qty > maxStok) {
+                        showToast(`Stok Brand Tidak Cukup! Maksimal stok di lokasi asal saat ini hanya: ${maxStok}.`, 'error');
+                        return;
                     }
-
-                    // 2. Jika stok Transit belum mencukupi, potong sisa dari Rak Gudang yang tersedia
-                    if (remaining > 0) {
-                        const racks = getRackLocations();
-                        for (let i = 0; i < racks.length && remaining > 0; i++) {
-                            const rLoc = racks[i];
-                            const rAvail = getAvailableStock(prod, rLoc.id, brandId);
-                            if (rAvail > 0) {
-                                const takeRack = Math.min(rAvail, remaining);
-                                data.transactions.push({
-                                    id: `TRX-${baseId}-${stepIdx++}`,
-                                    date: nowIso,
-                                    type: 'out',
-                                    productId: prod,
-                                    brandId: brandId,
-                                    qty: takeRack,
-                                    fromLoc: rLoc.id,
-                                    toLoc: '',
-                                    note: note ? `${note} [Auto: ${rLoc.name}]` : `Penjualan Keluar [Auto: ${rLoc.name}]`,
-                                    user: currentUser.username
-                                });
-                                remaining -= takeRack;
-                            }
-                        }
-                    }
-                } else {
-                    data.transactions.push({
-                        id: 'TRX-' + baseId,
-                        date: nowIso,
-                        type: 'out',
+                    const newTrx = {
+                        id: generateUniqueId('TRX'),
+                        date: new Date().toISOString(),
+                        type: 'move',
                         productId: prod,
                         brandId: brandId,
                         qty: qty,
                         fromLoc: fromLoc,
-                        toLoc: '',
+                        toLoc: toLoc,
                         note: note,
                         user: currentUser.username
-                    });
+                    };
+                    data.transactions.push(newTrx);
+                    pendingOps.transactions[newTrx.id] = newTrx;
+                } else if (type === 'out') {
+                    const maxStok = computeMaxAvailableForSelection(type, brandId, prod, fromLoc);
+                    if (qty > maxStok) {
+                        showToast(`Stok Brand Tidak Cukup! Maksimal stok siap jual saat ini hanya: ${maxStok}.`, 'error');
+                        return;
+                    }
+
+                    const nowIso = new Date().toISOString();
+
+                    if (fromLoc === 'AUTO_TRANSIT_FIRST') {
+                        let remaining = qty;
+
+                        // 1. Prioritas utama: potong stok dari Lokasi Transit
+                        const transitAvail = Math.max(0, getTransitGrossStock(prod, brandId));
+                        if (transitAvail > 0 && remaining > 0) {
+                            const takeTransit = Math.min(transitAvail, remaining);
+                            const t1 = {
+                                id: generateUniqueId('TRX'),
+                                date: nowIso,
+                                type: 'out',
+                                productId: prod,
+                                brandId: brandId,
+                                qty: takeTransit,
+                                fromLoc: 'loc_transit',
+                                toLoc: '',
+                                note: note ? `${note} [Auto: Transit]` : 'Penjualan Keluar [Auto: Transit]',
+                                user: currentUser.username
+                            };
+                            data.transactions.push(t1);
+                            pendingOps.transactions[t1.id] = t1;
+                            remaining -= takeTransit;
+                        }
+
+                        // 2. Jika stok Transit belum mencukupi, potong sisa dari Rak Gudang yang tersedia
+                        if (remaining > 0) {
+                            const racks = getRackLocations();
+                            for (let i = 0; i < racks.length && remaining > 0; i++) {
+                                const rLoc = racks[i];
+                                const rAvail = getAvailableStock(prod, rLoc.id, brandId);
+                                if (rAvail > 0) {
+                                    const takeRack = Math.min(rAvail, remaining);
+                                    const t2 = {
+                                        id: generateUniqueId('TRX'),
+                                        date: nowIso,
+                                        type: 'out',
+                                        productId: prod,
+                                        brandId: brandId,
+                                        qty: takeRack,
+                                        fromLoc: rLoc.id,
+                                        toLoc: '',
+                                        note: note ? `${note} [Auto: ${rLoc.name}]` : `Penjualan Keluar [Auto: ${rLoc.name}]`,
+                                        user: currentUser.username
+                                    };
+                                    data.transactions.push(t2);
+                                    pendingOps.transactions[t2.id] = t2;
+                                    remaining -= takeRack;
+                                }
+                            }
+                        }
+                    } else {
+                        const tOut = {
+                            id: generateUniqueId('TRX'),
+                            date: nowIso,
+                            type: 'out',
+                            productId: prod,
+                            brandId: brandId,
+                            qty: qty,
+                            fromLoc: fromLoc,
+                            toLoc: '',
+                            note: note,
+                            user: currentUser.username
+                        };
+                        data.transactions.push(tOut);
+                        pendingOps.transactions[tOut.id] = tOut;
+                    }
+                }
+
+                saveData();
+                showToast('Transaksi berhasil disimpan!', 'success');
+                prepareTransactionForm();
+            } finally {
+                isSubmittingTrx = false;
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '<i class="fas fa-check-circle mr-1.5"></i> Simpan Transaksi';
                 }
             }
-
-            saveData();
-            showToast('Transaksi berhasil disimpan!', 'success');
-            prepareTransactionForm();
         }
 
         // PACKINGAN (BERBASIS LOKASI TRANSIT & INDEPENDEN DARI PENJUALAN KELUAR)
@@ -2271,7 +2674,7 @@
 
             if (pBrandSel) {
                 pBrandSel.innerHTML = '<option value="">-- Tanpa Brand (Pilih Brand) --</option>' +
-                    data.brands.map(b => `<option value="${b.id}">${b.code} - ${b.name}</option>`).join('');
+                    data.brands.map(b => `<option value="${b.id}">${escapeHtml(b.code)} - ${escapeHtml(b.name)}</option>`).join('');
                 pBrandSel.value = selectedBrandId;
             }
 
@@ -2285,7 +2688,7 @@
                     noticeEl.innerHTML = `<i class="fas fa-lock mr-2 text-amber-600"></i><span>Pilih <strong>Brand</strong> terlebih dahulu untuk membuka kunci dan mengedit nilai stok packingan.</span>`;
                 } else {
                     const bObj = data.brands.find(x => x.id === selectedBrandId);
-                    const bLabel = bObj ? `${bObj.code} - ${bObj.name}` : 'Brand Terpilih';
+                    const bLabel = bObj ? `${escapeHtml(bObj.code)} - ${escapeHtml(bObj.name)}` : 'Brand Terpilih';
                     noticeEl.className = "mb-3 bg-blue-50 border border-blue-200 text-blue-800 px-4 py-2.5 rounded-xl text-xs font-medium flex items-center";
                     noticeEl.innerHTML = `<i class="fas fa-unlock-alt mr-2 text-blue-600"></i><span>Mode Edit Aktif untuk Brand: <strong>${bLabel}</strong>. Stok tersedia dihitung dari <strong>Lokasi Transit</strong> (hasil transfer picking dari rak).</span>`;
                 }
@@ -2294,9 +2697,9 @@
             if (saveBtn) {
                 saveBtn.disabled = isLocked;
                 if (isLocked) {
-                    saveBtn.className = "bg-gray-300 text-gray-500 px-6 py-2.5 rounded-xl text-sm font-semibold flex items-center cursor-not-allowed";
+                    saveBtn.className = "w-full sm:w-auto justify-center bg-gray-300 text-gray-500 px-6 py-3 sm:py-2.5 rounded-xl text-sm font-semibold flex items-center cursor-not-allowed";
                 } else {
-                    saveBtn.className = "bg-green-600 text-white px-6 py-2.5 rounded-xl text-sm hover:bg-green-700 shadow-sm font-semibold flex items-center transition";
+                    saveBtn.className = "w-full sm:w-auto justify-center bg-green-600 text-white px-6 py-3 sm:py-2.5 rounded-xl text-sm hover:bg-green-700 active:scale-[0.98] shadow-sm font-semibold flex items-center transition";
                 }
             }
 
@@ -2337,25 +2740,25 @@
                        </div>`;
 
                 const inputClass = isLocked
-                    ? "w-full text-center border border-gray-200 rounded-lg px-2 py-1.5 text-sm bg-gray-100 text-gray-400 cursor-not-allowed outline-none"
-                    : "w-full text-center border border-gray-300 rounded-lg px-2 py-1.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white text-gray-800";
+                    ? "w-full min-w-[68px] text-center border border-gray-200 rounded-lg px-2 py-2 text-base sm:text-sm bg-gray-100 text-gray-400 cursor-not-allowed outline-none"
+                    : "w-full min-w-[68px] text-center border border-gray-300 rounded-lg px-2 py-2 text-base sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white text-gray-800";
 
                 const totalCellClass = isLocked
-                    ? "px-4 py-3.5 text-center font-bold text-gray-400 bg-gray-50 border-l border-gray-100"
-                    : "px-4 py-3.5 text-center font-bold text-blue-700 bg-blue-50/70 border-l border-blue-100";
+                    ? "px-3 sm:px-4 py-3.5 text-center font-bold text-gray-400 bg-gray-50 border-l border-gray-100"
+                    : "px-3 sm:px-4 py-3.5 text-center font-bold text-blue-700 bg-blue-50/70 border-l border-blue-100";
 
                 const tr = document.createElement('tr');
                 tr.className = 'border-b border-gray-100 hover:bg-blue-50/40 transition';
                 tr.innerHTML = `
-                    <td class="px-5 py-3.5 font-medium text-gray-800">${p.sku}<br><span class="text-xs text-gray-500 font-normal">${p.name}</span></td>
-                    <td class="px-4 py-3.5 text-center" data-transit="${transitStock}" id="pack_transit_cell_${p.id}">
+                    <td class="px-4 sm:px-5 py-3.5 font-medium text-gray-800 min-w-[140px]">${escapeHtml(p.sku)}<br><span class="text-xs text-gray-500 font-normal">${escapeHtml(p.name)}</span></td>
+                    <td class="px-3 sm:px-4 py-3.5 text-center" data-transit="${transitStock}" id="pack_transit_cell_${p.id}">
                         ${transitBadgeHtml}
                     </td>
-                    <td class="px-4 py-3.5">
-                        <input type="number" id="pack_single_${p.id}" value="${singleVal}" min="0" ${isLocked ? 'disabled' : ''} class="${inputClass}" oninput="calcTotalPack('${p.id}')">
+                    <td class="px-3 sm:px-4 py-3.5">
+                        <input type="number" inputmode="numeric" id="pack_single_${p.id}" value="${singleVal}" min="0" ${isLocked ? 'disabled' : ''} class="${inputClass}" oninput="calcTotalPack('${p.id}')">
                     </td>
-                    <td class="px-4 py-3.5">
-                        <input type="number" id="pack_bundle_${p.id}" value="${bundleVal}" min="0" ${isLocked ? 'disabled' : ''} class="${inputClass}" oninput="calcTotalPack('${p.id}')">
+                    <td class="px-3 sm:px-4 py-3.5">
+                        <input type="number" inputmode="numeric" id="pack_bundle_${p.id}" value="${bundleVal}" min="0" ${isLocked ? 'disabled' : ''} class="${inputClass}" oninput="calcTotalPack('${p.id}')">
                     </td>
                     <td class="${totalCellClass}" id="pack_total_${p.id}">
                         ${totalVal}
@@ -2404,10 +2807,17 @@
                 const prev = p.brandPackingan[selectedBrandId];
                 if (!prev || prev.single !== singleInp || prev.bundle !== bundleInp || prev.total !== newTotal) {
                     hasChanges = true;
-                    p.brandPackingan[selectedBrandId] = {
+                    const packObj = {
                         single: singleInp,
                         bundle: bundleInp,
                         total: newTotal
+                    };
+                    p.brandPackingan[selectedBrandId] = packObj;
+                    pendingOps.packingan[`${p.id}::${selectedBrandId}`] = {
+                        productId: p.id,
+                        brandId: selectedBrandId,
+                        data: packObj,
+                        ts: Date.now()
                     };
                 }
             });
@@ -2436,9 +2846,9 @@
             activeHistoryPreset = preset;
             document.querySelectorAll('.hpreset-btn').forEach(btn => {
                 if (btn.dataset.hpreset === preset) {
-                    btn.className = 'hpreset-btn px-3 py-1 rounded-full text-xs font-semibold bg-blue-600 text-white transition';
+                    btn.className = 'hpreset-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-blue-600 text-white transition';
                 } else {
-                    btn.className = 'hpreset-btn px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200 transition';
+                    btn.className = 'hpreset-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200 transition';
                 }
             });
             const customBadge = document.getElementById('historyPresetCustomBadge');
@@ -2554,18 +2964,17 @@
             const fBrand = document.getElementById('filterHistoryBrand');
             const currentBrandFilter = fBrand.value;
             fBrand.innerHTML = '<option value="">Semua Brand</option><option value="unassigned">Tanpa Brand</option>' + 
-                data.brands.map(b => `<option value="${b.id}">${b.code} - ${b.name}</option>`).join('');
+                data.brands.map(b => `<option value="${b.id}">${escapeHtml(b.code)} - ${escapeHtml(b.name)}</option>`).join('');
             fBrand.value = currentBrandFilter;
 
             const fProd = document.getElementById('filterHistoryProduct');
             const currentProdFilter = fProd.value;
             fProd.innerHTML = '<option value="">Semua Produk</option>' + 
-                data.products.map(p => `<option value="${p.id}">${p.sku} - ${p.name}</option>`).join('');
+                data.products.map(p => `<option value="${p.id}">${escapeHtml(p.sku)} - ${escapeHtml(p.name)}</option>`).join('');
             fProd.value = currentProdFilter;
 
             const sorted = getFilteredHistoryTransactions();
 
-            // Hitung ringkasan filter aktif
             let sumIn = 0;
             let sumOut = 0;
             let sumMove = 0;
@@ -2592,26 +3001,26 @@
                 const prod = data.products.find(x => x.id === t.productId);
                 const fromL = data.locations.find(x => x.id === t.fromLoc);
                 const toL = data.locations.find(x => x.id === t.toLoc);
-                const brandLabel = getBrandLabel(t.brandId);
+                const brandLabel = escapeHtml(getBrandLabel(t.brandId));
                 
                 let badge = '';
                 let flow = '';
                 if (t.type === 'in') { 
                     badge = '<span class="bg-green-100 text-green-800 px-2.5 py-1 rounded-lg text-xs font-bold">Masuk</span>'; 
-                    flow = `<span class="text-green-600 font-bold">&rarr; ${toL ? toL.name : '?'}</span>`;
+                    flow = `<span class="text-green-600 font-bold">&rarr; ${escapeHtml(toL ? toL.name : '?')}</span>`;
                 }
                 if (t.type === 'out') { 
                     badge = '<span class="bg-red-100 text-red-800 px-2.5 py-1 rounded-lg text-xs font-bold">Keluar</span>'; 
-                    flow = `<span class="text-red-600 font-bold">${fromL ? fromL.name : '?'} &rarr;</span>`;
+                    flow = `<span class="text-red-600 font-bold">${escapeHtml(fromL ? fromL.name : '?')} &rarr;</span>`;
                 }
                 if (t.type === 'move') { 
                     badge = '<span class="bg-blue-100 text-blue-800 px-2.5 py-1 rounded-lg text-xs font-bold">Pindah</span>'; 
-                    flow = `${fromL ? fromL.name : '?'} &rarr; ${toL ? toL.name : '?'}`;
+                    flow = `${escapeHtml(fromL ? fromL.name : '?')} &rarr; ${escapeHtml(toL ? toL.name : '?')}`;
                 }
 
                 const d = new Date(t.date);
                 const prodHtml = prod
-                    ? `<span class="font-bold text-gray-800">${prod.sku}</span><br><span class="text-xs text-gray-500">${prod.name}</span>`
+                    ? `<span class="font-bold text-gray-800">${escapeHtml(prod.sku)}</span><br><span class="text-xs text-gray-500">${escapeHtml(prod.name)}</span>`
                     : '-';
 
                 const tr = document.createElement('tr');
@@ -2619,12 +3028,12 @@
                 tr.innerHTML = `
                     <td class="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">${d.toLocaleDateString('id-ID')} ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}</td>
                     <td class="px-4 py-3">${badge}</td>
-                    <td class="px-4 py-3"><span class="bg-indigo-50 text-indigo-700 border border-indigo-100 px-2 py-0.5 rounded text-xs font-semibold">${brandLabel}</span></td>
-                    <td class="px-4 py-3 font-medium text-gray-800">${prodHtml}</td>
+                    <td class="px-4 py-3 whitespace-nowrap"><span class="bg-indigo-50 text-indigo-700 border border-indigo-100 px-2 py-0.5 rounded text-xs font-semibold">${brandLabel}</span></td>
+                    <td class="px-4 py-3 font-medium text-gray-800 min-w-[140px]">${prodHtml}</td>
                     <td class="px-4 py-3 text-center font-bold text-gray-800">${t.qty}</td>
-                    <td class="px-4 py-3 text-sm">${flow}</td>
-                    <td class="px-4 py-3 text-xs">${t.user}</td>
-                    <td class="px-4 py-3 text-xs italic text-gray-500">${t.note || '-'}</td>
+                    <td class="px-4 py-3 text-sm whitespace-nowrap">${flow}</td>
+                    <td class="px-4 py-3 text-xs">${escapeHtml(t.user)}</td>
+                    <td class="px-4 py-3 text-xs italic text-gray-500 min-w-[140px]">${escapeHtml(t.note) || '-'}</td>
                 `;
                 tbody.appendChild(tr);
             });
@@ -2700,7 +3109,6 @@
                 const sku = prod ? prod.sku : '-';
                 const prodName = prod ? prod.name : 'Produk Terhapus';
 
-                // Akumulasi Rekap Per Brand & Produk
                 const rKey = `${brandCode}__${sku}__${prodName}`;
                 if (!recapMap[rKey]) {
                     recapMap[rKey] = {
@@ -2737,7 +3145,6 @@
                 ];
             });
 
-            // Buat nama file aman & deskriptif
             const cleanPart = (str) => str.replace(/[^a-zA-Z0-9_-]/g, '_').replace(/_+/g, '_');
             const typeSlug = typeFilter === 'in' ? 'Masuk' : (typeFilter === 'out' ? 'Keluar' : (typeFilter === 'move' ? 'Pindah' : 'Semua'));
             const brandSlug = brandFilter ? cleanPart(brandFilterLabel) : 'SemuaBrand';
@@ -2753,7 +3160,6 @@
 
             const wb = XLSX.utils.book_new();
 
-            // --- SHEET 1: DETAIL RIWAYAT TRANSAKSI ---
             const sheet1Aoa = [
                 ['LAPORAN RIWAYAT TRANSAKSI GUDANG (WMS PRO)'],
                 ['Periode Tanggal', periodeLabel],
@@ -2790,26 +3196,12 @@
 
             const ws1 = XLSX.utils.aoa_to_sheet(sheet1Aoa);
             ws1['!cols'] = [
-                { wch: 5 },  // No
-                { wch: 22 }, // ID Transaksi
-                { wch: 13 }, // Tanggal
-                { wch: 10 }, // Jam
-                { wch: 24 }, // Jenis Transaksi
-                { wch: 14 }, // Kode Brand
-                { wch: 22 }, // Nama Brand
-                { wch: 18 }, // SKU Produk
-                { wch: 32 }, // Nama Produk
-                { wch: 10 }, // Qty
-                { wch: 16 }, // Kode Lokasi Asal
-                { wch: 20 }, // Lokasi Asal
-                { wch: 18 }, // Kode Lokasi Tujuan
-                { wch: 20 }, // Lokasi Tujuan
-                { wch: 14 }, // User
-                { wch: 30 }  // Catatan
+                { wch: 5 }, { wch: 24 }, { wch: 13 }, { wch: 10 }, { wch: 24 },
+                { wch: 14 }, { wch: 22 }, { wch: 18 }, { wch: 32 }, { wch: 10 },
+                { wch: 16 }, { wch: 20 }, { wch: 18 }, { wch: 20 }, { wch: 14 }, { wch: 30 }
             ];
             XLSX.utils.book_append_sheet(wb, ws1, 'Riwayat Transaksi');
 
-            // --- SHEET 2: REKAP PER PRODUK & BRAND ---
             const recapRows = Object.values(recapMap).map((r, idx) => [
                 idx + 1,
                 r.brandCode,
@@ -2846,15 +3238,8 @@
 
             const ws2 = XLSX.utils.aoa_to_sheet(sheet2Aoa);
             ws2['!cols'] = [
-                { wch: 5 },
-                { wch: 14 },
-                { wch: 22 },
-                { wch: 18 },
-                { wch: 32 },
-                { wch: 14 },
-                { wch: 14 },
-                { wch: 14 },
-                { wch: 22 }
+                { wch: 5 }, { wch: 14 }, { wch: 22 }, { wch: 18 }, { wch: 32 },
+                { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 22 }
             ];
             XLSX.utils.book_append_sheet(wb, ws2, 'Rekap Per Produk');
 
@@ -2870,11 +3255,11 @@
                 const tr = document.createElement('tr');
                 tr.className = 'border-b border-gray-100 hover:bg-gray-50';
                 tr.innerHTML = `
-                    <td class="px-5 py-3.5 font-medium text-gray-800">${u.username}</td>
-                    <td class="px-5 py-3.5"><span class="${u.role === 'admin' ? 'bg-purple-100 text-purple-800' : 'bg-gray-100 text-gray-800'} px-2.5 py-1 rounded-lg text-xs font-bold uppercase">${u.role}</span></td>
+                    <td class="px-5 py-3.5 font-medium text-gray-800">${escapeHtml(u.username)}</td>
+                    <td class="px-5 py-3.5"><span class="${u.role === 'admin' ? 'bg-purple-100 text-purple-800' : 'bg-gray-100 text-gray-800'} px-2.5 py-1 rounded-lg text-xs font-bold uppercase">${escapeHtml(u.role)}</span></td>
                     <td class="px-5 py-3.5 text-center">
-                        <button type="button" onclick="editUser('${u.id}')" class="text-blue-500 hover:text-blue-700 p-1.5 mr-1"><i class="fas fa-edit"></i></button>
-                        ${u.username !== currentUser.username ? `<button type="button" onclick="deleteUser('${u.id}')" class="text-red-500 hover:text-red-700 p-1.5"><i class="fas fa-trash"></i></button>` : ''}
+                        <button type="button" onclick="editUser('${u.id}')" class="text-blue-500 hover:text-blue-700 p-2 mr-1"><i class="fas fa-edit"></i></button>
+                        ${u.username !== currentUser.username ? `<button type="button" onclick="deleteUser('${u.id}')" class="text-red-500 hover:text-red-700 p-2"><i class="fas fa-trash"></i></button>` : ''}
                     </td>
                 `;
                 tbody.appendChild(tr);
@@ -2895,9 +3280,12 @@
                 data.users[idx].username = u;
                 data.users[idx].password = p;
                 data.users[idx].role = r;
+                pendingOps.users[id] = { action: 'upsert', item: data.users[idx], ts: Date.now() };
                 showToast('Data user diperbarui.', 'success');
             } else {
-                data.users.push({ id: 'U-' + Date.now(), username: u, password: p, role: r });
+                const newUser = { id: generateUniqueId('U'), username: u, password: p, role: r };
+                data.users.push(newUser);
+                pendingOps.users[newUser.id] = { action: 'upsert', item: newUser, ts: Date.now() };
                 showToast('User baru ditambahkan.', 'success');
             }
             saveData();
@@ -2907,6 +3295,7 @@
 
         function editUser(id) {
             const u = data.users.find(x => x.id === id);
+            if (!u) return;
             document.getElementById('userModalTitle').textContent = 'Edit User';
             document.getElementById('userId').value = u.id;
             document.getElementById('userUsername').value = u.username;
@@ -2918,6 +3307,7 @@
         function deleteUser(id) {
             showConfirm('Hapus akun pengguna ini?', () => {
                 data.users = data.users.filter(x => x.id !== id);
+                pendingOps.users[id] = { action: 'delete', ts: Date.now() };
                 saveData();
                 renderUsers();
                 showToast('User berhasil dihapus.', 'success');
