@@ -108,11 +108,6 @@
                 <p id="loginError" class="text-red-600 text-xs sm:text-sm text-center hidden bg-red-50 px-3 py-2.5 rounded-xl border border-red-100 leading-relaxed"></p>
                 <p id="loginSuccess" class="text-emerald-700 text-xs sm:text-sm text-center hidden bg-emerald-50 px-3 py-2.5 rounded-xl border border-emerald-200 leading-relaxed"></p>
                 <div id="loginErrorGuide" class="hidden"></div>
-                <div id="setupAdminToggleWrap" class="pt-2 border-t border-gray-100 text-center">
-                    <button type="button" onclick="toggleAuthMode('setup')" class="text-xs font-medium text-gray-500 hover:text-blue-600 transition">
-                        <i class="fas fa-user-shield mr-1"></i> Belum ada Admin? Setup Admin Pertama
-                    </button>
-                </div>
             </form>
 
             <!-- FORM SETUP ADMIN PERTAMA -->
@@ -146,10 +141,6 @@
                     </button>
                 </div>
             </form>
-
-            <div id="loginFirebaseInfo" class="mt-4 pt-3 border-t border-gray-100 text-center text-[11px] text-gray-400 font-mono truncate">
-                Project: Menghubungkan...
-            </div>
         </div>
     </div>
 
@@ -1018,6 +1009,7 @@
                         <i class="fas fa-envelope mr-1"></i> Kirim Reset
                     </button>
                 </div>
+                <div id="userModalError" class="hidden"></div>
                 <div class="flex justify-end pt-2 space-x-2">
                     <button type="button" onclick="closeModal('userModal')" class="px-4 py-2.5 text-sm text-gray-600 border border-gray-300 rounded-xl hover:bg-gray-100">Batal</button>
                     <button type="submit" id="btnSaveUser" class="px-4 py-2.5 text-sm bg-blue-600 text-white rounded-xl hover:bg-blue-700 font-medium">Simpan</button>
@@ -1805,6 +1797,9 @@
             } else if (state === 'unconfigured') {
                 el.innerHTML = '<i class="fas fa-cog text-amber-500 mr-1 sm:mr-1.5"></i> Set Config FB';
                 el.className = 'text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-full bg-amber-50 text-amber-700 flex items-center transition';
+            } else if (state === 'idle') {
+                el.innerHTML = '<i class="fas fa-shield-alt text-emerald-500 mr-1 sm:mr-1.5"></i> Multi-User Aktif';
+                el.className = 'text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-full bg-gray-100 text-gray-600 flex items-center hover:ring-2 hover:ring-blue-200 transition';
             }
         }
 
@@ -3199,6 +3194,7 @@
             document.getElementById('userRole').value = 'staff';
             document.getElementById('userActive').checked = true;
             document.getElementById('userModalTitle').textContent = 'Tambah User Baru';
+            clearUserModalError();
             openModal('userModal');
         }
 
@@ -4447,39 +4443,61 @@
             if (historyCurrentPage > totalPages) historyCurrentPage = totalPages;
 
             const startIdx = (historyCurrentPage - 1) * historyPageSize;
-            const pageItems = filtered.slice(startIdx, startIdx + historyPageSize);
+            const endIdx = Math.min(startIdx + historyPageSize, filtered.length);
+            const pageItems = filtered.slice(startIdx, endIdx);
 
-            document.getElementById('historyPageNum').textContent = `${historyCurrentPage} / ${totalPages}`;
-            document.getElementById('historyPaginationInfo').textContent = filtered.length === 0
-                ? 'Menampilkan 0 dari 0 transaksi'
-                : `Menampilkan ${startIdx + 1}–${Math.min(startIdx + pageItems.length, filtered.length)} dari ${filtered.length} transaksi`;
-            document.getElementById('btnHistPrev').disabled = historyCurrentPage <= 1;
-            document.getElementById('btnHistNext').disabled = historyCurrentPage >= totalPages;
+            const infoEl = document.getElementById('historyPaginationInfo');
+            const pageNumEl = document.getElementById('historyPageNum');
+            const prevBtn = document.getElementById('btnHistPrev');
+            const nextBtn = document.getElementById('btnHistNext');
 
+            if (infoEl) {
+                infoEl.textContent = filtered.length === 0
+                    ? 'Menampilkan 0 dari 0 transaksi'
+                    : `Menampilkan ${startIdx + 1}-${endIdx} dari ${filtered.length} transaksi`;
+            }
+            if (pageNumEl) pageNumEl.textContent = `${historyCurrentPage} / ${totalPages}`;
+            if (prevBtn) prevBtn.disabled = historyCurrentPage <= 1;
+            if (nextBtn) nextBtn.disabled = historyCurrentPage >= totalPages;
+
+            if (!tbody) return;
             if (pageItems.length === 0) {
                 tbody.innerHTML = '<tr><td colspan="8" class="px-5 py-8 text-center text-gray-400 italic">Tidak ada riwayat transaksi yang sesuai dengan filter.</td></tr>';
                 return;
             }
 
-            const getLocName = (id) => {
-                if (id === 'loc_packingan') return 'Legacy Packingan';
-                return data.locations.find(l => l.id === id)?.name || '-';
+            const getLocName = (locId) => {
+                if (!locId) return '-';
+                if (locId === 'loc_packingan') return 'Legacy Packingan';
+                return data.locations.find(l => l.id === locId)?.name || 'Lokasi Terhapus';
             };
 
             tbody.innerHTML = pageItems.map(t => {
                 const p = data.products.find(x => x.id === t.productId);
-                let typeBadge = ''; let locInfo = '';
-                if (t.type === 'in') { typeBadge = '<span class="bg-green-100 text-green-700 px-2.5 py-0.5 rounded-md text-xs font-bold">IN</span>'; locInfo = `<span class="text-green-600 font-medium">&rarr; ${escapeHtml(getLocName(t.toLoc))}</span>`; }
-                else if (t.type === 'out') { typeBadge = '<span class="bg-red-100 text-red-700 px-2.5 py-0.5 rounded-md text-xs font-bold">OUT</span>'; locInfo = `<span class="text-red-600 font-medium">${escapeHtml(getLocName(t.fromLoc))} &rarr;</span>`; }
-                else { typeBadge = '<span class="bg-blue-100 text-blue-700 px-2.5 py-0.5 rounded-md text-xs font-bold">MOVE</span>'; locInfo = `<span class="text-gray-600">${escapeHtml(getLocName(t.fromLoc))} &rarr; ${escapeHtml(getLocName(t.toLoc))}</span>`; }
+                const prodHtml = p
+                    ? `<div class="font-medium text-gray-800">${escapeHtml(p.name)}</div><div class="text-[11px] font-mono text-gray-400">${escapeHtml(p.sku)}</div>`
+                    : '<span class="italic text-gray-400">Produk Terhapus</span>';
 
-                return `<tr class="border-b border-gray-100 hover:bg-gray-50"><td class="px-4 py-3 text-xs whitespace-nowrap">${escapeHtml(formatDisplayDateTime(t.date))}</td><td class="px-4 py-3">${typeBadge}</td><td class="px-4 py-3"><span class="bg-indigo-50 text-indigo-700 border border-indigo-100 px-2 py-0.5 rounded-md text-xs font-medium">${escapeHtml(getBrandLabel(t.brandId))}</span></td><td class="px-4 py-3 font-medium text-gray-800">${escapeHtml(p ? p.name : 'Produk Terhapus')}</td><td class="px-4 py-3 text-center font-bold text-gray-800">${t.qty}</td><td class="px-4 py-3 text-xs">${locInfo}</td><td class="px-4 py-3 text-xs text-gray-500">${escapeHtml(t.user)}</td><td class="px-4 py-3 text-xs text-gray-500 italic">${escapeHtml(t.note || '-')}</td></tr>`;
+                let typeBadge = '';
+                let locInfo = '';
+                if (t.type === 'in') {
+                    typeBadge = '<span class="bg-green-100 text-green-700 px-2.5 py-0.5 rounded-full text-[11px] font-bold">MASUK</span>';
+                    locInfo = `<span class="text-green-700 font-medium">&rarr; ${escapeHtml(getLocName(t.toLoc))}</span>`;
+                } else if (t.type === 'out') {
+                    typeBadge = '<span class="bg-red-100 text-red-700 px-2.5 py-0.5 rounded-full text-[11px] font-bold">KELUAR</span>';
+                    locInfo = `<span class="text-red-700 font-medium">${escapeHtml(getLocName(t.fromLoc))} &rarr;</span>`;
+                } else {
+                    typeBadge = '<span class="bg-blue-100 text-blue-700 px-2.5 py-0.5 rounded-full text-[11px] font-bold">PINDAH</span>';
+                    locInfo = `<span class="text-gray-700">${escapeHtml(getLocName(t.fromLoc))} &rarr; ${escapeHtml(getLocName(t.toLoc))}</span>`;
+                }
+
+                return `<tr class="border-b border-gray-100 hover:bg-gray-50 transition"><td class="px-4 py-3 text-xs whitespace-nowrap text-gray-600">${escapeHtml(formatDisplayDateTime(t.date))}</td><td class="px-4 py-3">${typeBadge}</td><td class="px-4 py-3 text-xs"><span class="bg-indigo-50 text-indigo-700 border border-indigo-100 px-2 py-0.5 rounded font-semibold whitespace-nowrap">${escapeHtml(getBrandLabel(t.brandId))}</span></td><td class="px-4 py-3 text-xs">${prodHtml}</td><td class="px-4 py-3 text-center font-extrabold text-gray-800">${t.qty}</td><td class="px-4 py-3 text-xs whitespace-nowrap">${locInfo}</td><td class="px-4 py-3 text-xs text-gray-600">${escapeHtml(t.user || '-')}</td><td class="px-4 py-3 text-xs text-gray-500 italic">${escapeHtml(t.note || '-')}</td></tr>`;
             }).join('');
         }
 
         function exportHistoryToExcel() {
             if (typeof XLSX === 'undefined') {
-                showToast('Library Excel (SheetJS) gagal dimuat. Periksa koneksi internet Anda.', 'error');
+                showToast('Library Excel (SheetJS) belum termuat. Periksa koneksi internet Anda.', 'error');
                 return;
             }
             const filtered = getFilteredTransactions();
@@ -4488,91 +4506,135 @@
                 return;
             }
 
-            const startStr = document.getElementById('filterHistoryStartDate')?.value || '';
-            const endStr = document.getElementById('filterHistoryEndDate')?.value || '';
-            const getLocName = (id) => {
-                if (id === 'loc_packingan') return 'Legacy Packingan';
-                return data.locations.find(l => l.id === id)?.name || '-';
+            const getLocName = (locId) => {
+                if (!locId) return '-';
+                if (locId === 'loc_packingan') return 'Legacy Packingan';
+                return data.locations.find(l => l.id === locId)?.name || 'Lokasi Terhapus';
             };
-            const typeMap = { in: 'Barang Masuk (IN)', out: 'Barang Keluar (OUT)', move: 'Pindah Lokasi (MOVE)' };
 
-            let sumIn = 0; let sumOut = 0; let sumMove = 0;
-            const rows = filtered.map((t, idx) => {
-                const d = safeDateObj(t.date);
-                const tglStr = d ? formatLocalDateInput(d).split('-').reverse().join('/') : '-';
-                const jamStr = d ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : '-';
-                const p = data.products.find(x => x.id === t.productId);
-                const qty = parseInt(t.qty, 10) || 0;
-                if (t.type === 'in') sumIn += qty;
-                else if (t.type === 'out') sumOut += qty;
-                else if (t.type === 'move') sumMove += qty;
+            const typeLabels = {
+                in: 'Barang Masuk (Inbound)',
+                out: 'Barang Keluar (Outbound)',
+                move: 'Pindah Lokasi (Move)'
+            };
 
-                return {
-                    'No': idx + 1,
-                    'Tanggal': tglStr,
-                    'Jam': jamStr,
-                    'Jenis Transaksi': typeMap[t.type] || t.type.toUpperCase(),
-                    'Brand': getBrandLabel(t.brandId),
-                    'SKU': p ? p.sku : '-',
-                    'Nama Produk': p ? p.name : 'Produk Terhapus',
-                    'Qty': qty,
-                    'Dari Lokasi': t.fromLoc ? getLocName(t.fromLoc) : '-',
-                    'Ke Lokasi': t.toLoc ? getLocName(t.toLoc) : '-',
-                    'User': t.user || '-',
-                    'Catatan': t.note || '-'
-                };
-            });
+            try {
+                const rows = filtered.map((t, idx) => {
+                    const p = data.products.find(x => x.id === t.productId);
+                    return {
+                        No: idx + 1,
+                        'ID Transaksi': t.id || '-',
+                        Waktu: formatDisplayDateTime(t.date),
+                        Tipe: typeLabels[t.type] || t.type,
+                        Brand: getBrandLabel(t.brandId),
+                        SKU: p ? p.sku : '-',
+                        'Nama Produk': p ? p.name : 'Produk Terhapus',
+                        Qty: parseInt(t.qty, 10) || 0,
+                        'Dari Lokasi': t.fromLoc ? getLocName(t.fromLoc) : '-',
+                        'Ke Lokasi': t.toLoc ? getLocName(t.toLoc) : '-',
+                        User: t.user || '-',
+                        Catatan: t.note || ''
+                    };
+                });
 
-            rows.push({
-                'No': '', 'Tanggal': '', 'Jam': '', 'Jenis Transaksi': 'RINGKASAN FILTER',
-                'Brand': '', 'SKU': '', 'Nama Produk': `Total ${filtered.length} Transaksi`,
-                'Qty': `IN:${sumIn} | OUT:${sumOut} | MOVE:${sumMove}`,
-                'Dari Lokasi': '', 'Ke Lokasi': '', 'User': '', 'Catatan': ''
-            });
+                const ws = XLSX.utils.json_to_sheet(rows);
+                ws['!cols'] = [
+                    { wch: 5 },
+                    { wch: 24 },
+                    { wch: 18 },
+                    { wch: 24 },
+                    { wch: 18 },
+                    { wch: 16 },
+                    { wch: 30 },
+                    { wch: 8 },
+                    { wch: 20 },
+                    { wch: 20 },
+                    { wch: 16 },
+                    { wch: 28 }
+                ];
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'Riwayat Transaksi');
 
-            const ws = XLSX.utils.json_to_sheet(rows);
-            ws['!cols'] = [{ wch: 5 }, { wch: 12 }, { wch: 7 }, { wch: 22 }, { wch: 18 }, { wch: 14 }, { wch: 30 }, { wch: 10 }, { wch: 18 }, { wch: 18 }, { wch: 14 }, { wch: 32 }];
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, 'Riwayat Transaksi');
-            const labelPeriode = (startStr || endStr) ? `${startStr || 'awal'}_sd_${endStr || 'akhir'}` : formatLocalDateInput(new Date());
-            XLSX.writeFile(wb, `Riwayat_Transaksi_WMS_${labelPeriode}.xlsx`);
+                const startStr = document.getElementById('filterHistoryStartDate')?.value || '';
+                const endStr = document.getElementById('filterHistoryEndDate')?.value || '';
+                const dateSuffix = (startStr || endStr)
+                    ? `${startStr || 'awal'}_sd_${endStr || 'akhir'}`
+                    : formatLocalDateInput(new Date());
+                const fileName = `Laporan_Transaksi_WMS_${dateSuffix}.xlsx`;
 
-            const modeNotice = !loadAllTxMode && data.transactions.length >= TX_DEFAULT_LIMIT
-                ? ` (Catatan: mode hemat kuota aktif — klik "Muat Semua Riwayat" bila butuh lebih dari ${TX_DEFAULT_LIMIT} transaksi).`
-                : '';
-            showToast(`Berhasil mengunduh ${filtered.length} baris transaksi ke Excel!${modeNotice}`, 'success');
+                XLSX.writeFile(wb, fileName);
+                showToast(`Berhasil mengunduh ${filtered.length} transaksi ke ${fileName}`, 'success');
+            } catch (err) {
+                console.error('Gagal mengekspor Excel:', err);
+                showToast(`Gagal mengekspor Excel: ${err?.message || 'Terjadi kesalahan.'}`, 'error');
+            }
         }
 
-        // USERS MANAGEMENT (Firebase Auth Secondary App + Profile Firestore)
+        // USERS MANAGEMENT
         function renderUsers() {
-            if (currentUser?.role !== 'admin') return;
             const tbody = document.getElementById('userTableBody');
+            if (!tbody) return;
             if (data.users.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="5" class="px-5 py-6 text-center text-gray-400 italic">Belum ada data user.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="5" class="px-5 py-8 text-center text-gray-400 italic">Belum ada data pengguna.</td></tr>';
                 return;
             }
+
             tbody.innerHTML = data.users.map(u => {
-                const isSelf = u.id === currentUser.uid || u.uid === currentUser.uid;
+                const isSelf = currentUser && (u.id === currentUser.uid || u.uid === currentUser.uid);
                 const roleBadge = u.role === 'admin'
-                    ? '<span class="bg-purple-100 text-purple-700 px-2.5 py-0.5 rounded-full text-xs font-bold uppercase">Admin</span>'
-                    : '<span class="bg-gray-100 text-gray-700 px-2.5 py-0.5 rounded-full text-xs font-bold uppercase">Staff</span>';
-                const statusBadge = u.isLegacy
-                    ? '<span class="bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full text-xs font-semibold">Legacy (Belum Auth)</span>'
-                    : (u.active ? '<span class="bg-emerald-100 text-emerald-700 px-2.5 py-0.5 rounded-full text-xs font-semibold">Aktif</span>' : '<span class="bg-red-100 text-red-700 px-2.5 py-0.5 rounded-full text-xs font-semibold">Nonaktif</span>');
+                    ? '<span class="bg-purple-100 text-purple-800 px-2.5 py-0.5 rounded-full text-xs font-bold">Admin</span>'
+                    : '<span class="bg-gray-100 text-gray-700 px-2.5 py-0.5 rounded-full text-xs font-semibold">Staff</span>';
 
-                const toggleBtn = (!isSelf && !u.isLegacy)
-                    ? `<button type="button" onclick="toggleUserActive('${escapeHtml(u.id)}', ${u.active ? 'false' : 'true'})" title="${u.active ? 'Nonaktifkan Akun' : 'Aktifkan Akun'}" class="${u.active ? 'text-amber-600 hover:text-amber-800' : 'text-emerald-600 hover:text-emerald-800'} p-1.5"><i class="fas ${u.active ? 'fa-user-slash' : 'fa-user-check'}"></i></button>`
-                    : '';
-                const delBtn = !isSelf
-                    ? `<button type="button" onclick="deleteUser('${escapeHtml(u.id)}')" class="text-red-500 hover:text-red-700 p-1.5" title="Hapus Profil"><i class="fas fa-trash"></i></button>`
-                    : '<span class="text-[11px] text-gray-400 italic ml-1">(Anda)</span>';
+                let statusBadge = '';
+                if (u.isLegacy) {
+                    statusBadge = '<span class="bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full text-xs font-semibold" title="Belum terhubung ke Firebase Auth Email/Password">Legacy</span>';
+                } else if (u.active !== false) {
+                    statusBadge = '<span class="bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full text-xs font-semibold">Aktif</span>';
+                } else {
+                    statusBadge = '<span class="bg-red-100 text-red-700 px-2.5 py-0.5 rounded-full text-xs font-semibold">Nonaktif</span>';
+                }
 
-                return `<tr class="border-b border-gray-100 hover:bg-gray-50"><td class="px-5 py-3.5 font-medium text-gray-800">${escapeHtml(u.username)}</td><td class="px-5 py-3.5 text-xs text-gray-600 font-mono">${escapeHtml(u.email || '-')}</td><td class="px-5 py-3.5">${roleBadge}</td><td class="px-5 py-3.5">${statusBadge}</td><td class="px-5 py-3.5 text-center whitespace-nowrap"><button type="button" onclick="editUser('${escapeHtml(u.id)}')" class="text-blue-500 hover:text-blue-700 p-1.5" title="Edit Profil"><i class="fas fa-edit"></i></button>${toggleBtn}${delBtn}</td></tr>`;
+                const selfTag = isSelf ? ' <span class="text-[10px] bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded font-bold ml-1">Anda</span>' : '';
+                const emailLabel = u.email ? escapeHtml(u.email) : '<span class="text-gray-400 italic">Belum ada email</span>';
+
+                const toggleBtn = isSelf
+                    ? ''
+                    : `<button type="button" onclick="toggleUserActive('${escapeHtml(u.id)}', ${u.active === false ? 'true' : 'false'})" class="${u.active === false ? 'text-emerald-600 hover:text-emerald-800' : 'text-amber-600 hover:text-amber-800'} p-1.5" title="${u.active === false ? 'Aktifkan akun' : 'Nonaktifkan akun'}"><i class="fas ${u.active === false ? 'fa-user-check' : 'fa-user-slash'}"></i></button>`;
+                const deleteBtn = isSelf
+                    ? ''
+                    : `<button type="button" onclick="deleteUser('${escapeHtml(u.id)}')" class="text-red-500 hover:text-red-700 p-1.5" title="Hapus profil user"><i class="fas fa-trash"></i></button>`;
+
+                return `<tr class="border-b border-gray-100 hover:bg-gray-50 transition"><td class="px-5 py-3.5 font-semibold text-gray-800">${escapeHtml(u.username)}${selfTag}</td><td class="px-5 py-3.5 text-xs text-gray-600 font-mono">${emailLabel}</td><td class="px-5 py-3.5">${roleBadge}</td><td class="px-5 py-3.5">${statusBadge}</td><td class="px-5 py-3.5 text-center whitespace-nowrap"><button type="button" onclick="editUser('${escapeHtml(u.id)}')" class="text-blue-500 hover:text-blue-700 p-1.5" title="Edit profil user"><i class="fas fa-edit"></i></button>${toggleBtn}${deleteBtn}</td></tr>`;
             }).join('');
+        }
+
+        function clearUserModalError() {
+            const el = document.getElementById('userModalError');
+            if (!el) return;
+            el.innerHTML = '';
+            el.classList.add('hidden');
+        }
+
+        function renderUserModalError(message, showAuthUsersGuide = false) {
+            const el = document.getElementById('userModalError');
+            if (!el) return;
+            const projectId = String(activeFirebaseConfig?.projectId || DEFAULT_FIREBASE_CONFIG?.projectId || '').trim();
+            const isValidProjectId = /^[a-z0-9-]+$/i.test(projectId);
+            const usersUrl = isValidProjectId
+                ? `https://console.firebase.google.com/project/${encodeURIComponent(projectId)}/authentication/users`
+                : 'https://console.firebase.google.com/';
+
+            const guideHtml = showAuthUsersGuide
+                ? `<div class="mt-2 pt-2 border-t border-amber-200 space-y-1.5 text-[11px] leading-relaxed"><p class="font-bold text-amber-950">Cara mengatasi:</p><ol class="list-decimal pl-4 space-y-1"><li>Jika ini akun lama/manual di Console, masukkan <strong>password lama akun tersebut</strong> lalu klik Simpan untuk menautkan ulang profilnya otomatis.</li><li>Atau hapus dulu email tersebut di <strong>Firebase Console &rarr; Authentication &rarr; Users</strong>, lalu daftarkan ulang dengan password baru.</li><li>Atau gunakan alamat email lain yang belum pernah terdaftar.</li></ol><div class="pt-1"><a href="${escapeHtml(usersUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold transition"><i class="fas fa-external-link-alt mr-1.5 text-[10px]"></i> Buka Auth Users</a></div></div>`
+                : '';
+
+            el.innerHTML = `<div class="${showAuthUsersGuide ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-red-50 border-red-200 text-red-700'} border rounded-xl p-3 text-xs leading-relaxed"><p class="font-medium flex items-start"><i class="fas ${showAuthUsersGuide ? 'fa-exclamation-triangle text-amber-600' : 'fa-exclamation-circle text-red-500'} mr-2 mt-0.5 shrink-0"></i><span>${escapeHtml(message)}</span></p>${guideHtml}</div>`;
+            el.classList.remove('hidden');
         }
 
         async function saveUser() {
             if (!ensureAdminAccess()) return;
+            clearUserModalError();
             const id = document.getElementById('userId').value;
             const username = document.getElementById('userUsername').value.trim();
             const email = document.getElementById('userEmail').value.trim();
@@ -4584,18 +4646,24 @@
 
             const btn = document.getElementById('btnSaveUser');
             if (btn) btn.disabled = true;
-            showSyncIndicator('loading');
 
             // MODE EDIT PROFIL
             if (id) {
+                showSyncIndicator('loading');
                 try {
                     const existing = data.users.find(u => u.id === id);
-                    if (!existing) { showToast('Profil user tidak ditemukan.', 'error'); return; }
+                    if (!existing) {
+                        showSyncIndicator('idle');
+                        showToast('Profil user tidak ditemukan.', 'error');
+                        return;
+                    }
                     if ((existing.id === currentUser.uid || existing.uid === currentUser.uid) && role !== 'admin') {
+                        showSyncIndicator('idle');
                         showToast('Anda tidak dapat menurunkan role Administrator Anda sendiri.', 'warning');
                         return;
                     }
                     if ((existing.id === currentUser.uid || existing.uid === currentUser.uid) && !active) {
+                        showSyncIndicator('idle');
                         showToast('Anda tidak dapat menonaktifkan akun Anda sendiri.', 'warning');
                         return;
                     }
@@ -4606,6 +4674,7 @@
                 } catch (err) {
                     console.error('Gagal memperbarui user:', err);
                     showSyncIndicator('error');
+                    renderUserModalError(mapAuthErrorToIndonesian(err), false);
                     showToast(`Gagal memperbarui user: ${mapAuthErrorToIndonesian(err)}`, 'error');
                 } finally {
                     if (btn) btn.disabled = false;
@@ -4615,21 +4684,82 @@
 
             // MODE TAMBAH USER BARU (pakai Secondary Firebase App agar sesi Admin tidak ter-logout)
             if (!email || !pass || pass.length < 6) {
-                showToast('Email wajib diisi dan Password minimal 6 karakter!', 'warning');
+                const msg = 'Email wajib diisi dan Password minimal 6 karakter!';
+                renderUserModalError(msg, false);
+                showToast(msg, 'warning');
                 if (btn) btn.disabled = false;
                 return;
             }
 
+            // Cek lebih awal apakah email sudah tercatat di daftar Manajemen User (wms_users)
+            const normalizedEmail = email.toLowerCase();
+            const existingByEmail = data.users.find(u => (u.email || '').trim().toLowerCase() === normalizedEmail);
+            if (existingByEmail) {
+                const statusText = existingByEmail.isLegacy
+                    ? 'Legacy'
+                    : (existingByEmail.active ? 'Aktif' : 'Nonaktif');
+                const msg = `Email "${email}" sudah terdaftar di Manajemen User atas nama "${existingByEmail.username}" (${existingByEmail.role.toUpperCase()}, ${statusText}). Gunakan email lain atau edit/aktifkan akun tersebut.`;
+                renderUserModalError(msg, false);
+                showToast(msg, 'warning');
+                if (btn) btn.disabled = false;
+                return;
+            }
+
+            showSyncIndicator('loading');
             let secApp = null;
+            let secAuth = null;
             let createdSecUser = null;
+            let linkedExisting = false;
             try {
                 const secAppName = 'wms-user-creator';
                 const existingSec = getApps().find(a => a.name === secAppName);
                 if (existingSec) await deleteApp(existingSec);
                 secApp = initializeApp(activeFirebaseConfig, secAppName);
-                const secAuth = getAuth(secApp);
-                const cred = await createUserWithEmailAndPassword(secAuth, email, pass);
-                createdSecUser = cred.user;
+                secAuth = getAuth(secApp);
+
+                let cred = null;
+                try {
+                    cred = await createUserWithEmailAndPassword(secAuth, email, pass);
+                    createdSecUser = cred.user;
+                } catch (createErr) {
+                    if (createErr?.code !== 'auth/email-already-in-use') {
+                        throw createErr;
+                    }
+                    // Email sudah ada di Firebase Auth (mis. profil sebelumnya dihapus atau dibuat manual di Console).
+                    // Coba tautkan ulang profil Firestore jika password cocok dengan akun Auth tersebut.
+                    try {
+                        cred = await signInWithEmailAndPassword(secAuth, email, pass);
+                        linkedExisting = true;
+                    } catch (linkErr) {
+                        if (
+                            linkErr?.code === 'auth/network-request-failed' ||
+                            linkErr?.code === 'auth/too-many-requests' ||
+                            linkErr?.code === 'auth/user-disabled'
+                        ) {
+                            throw linkErr;
+                        }
+                        const alreadyExistsErr = new Error(
+                            `Email "${email}" sudah terdaftar di Firebase Authentication (biasanya karena user sebelumnya pernah dihapus dari aplikasi atau dibuat manual di Console), dan password yang dimasukkan tidak cocok dengan password lama akun tersebut.`
+                        );
+                        alreadyExistsErr.code = 'auth/email-already-in-use';
+                        alreadyExistsErr.isEmailAlreadyInUseHandled = true;
+                        throw alreadyExistsErr;
+                    }
+                }
+
+                // Pastikan belum ada dokumen profil di Firestore (jaga-jaga jika snapshot belum sinkron)
+                if (linkedExisting) {
+                    const existingSnap = await getDoc(getDocRef(COLLECTIONS.users, cred.user.uid));
+                    if (existingSnap.exists()) {
+                        const existingProf = existingSnap.data() || {};
+                        const msg = `Akun "${email}" sudah memiliki profil di database atas nama "${existingProf.username || email}". Silakan sinkronkan data atau gunakan email lain.`;
+                        await signOut(secAuth);
+                        showSyncIndicator('idle');
+                        renderUserModalError(msg, false);
+                        showToast(msg, 'warning');
+                        return;
+                    }
+                }
 
                 const profile = {
                     id: cred.user.uid,
@@ -4645,14 +4775,45 @@
 
                 showSyncIndicator('success');
                 closeModal('userModal');
-                showToast(`Akun "${username}" (${email}) berhasil dibuat!`, 'success');
+                showToast(
+                    linkedExisting
+                        ? `Akun "${email}" ditemukan di Firebase Auth dan profil "${username}" berhasil ditautkan ulang!`
+                        : `Akun "${username}" (${email}) berhasil dibuat!`,
+                    'success'
+                );
             } catch (err) {
                 if (createdSecUser) {
                     try { await deleteAuthUser(createdSecUser); } catch (e) {}
+                } else if (secAuth?.currentUser) {
+                    try { await signOut(secAuth); } catch (e) {}
                 }
-                console.error('Gagal membuat user baru:', err);
-                showSyncIndicator('error');
-                showToast(`Gagal menambah user: ${mapAuthErrorToIndonesian(err)}`, 'error');
+
+                const expectedAuthCodes = [
+                    'auth/email-already-in-use',
+                    'auth/invalid-email',
+                    'auth/weak-password',
+                    'auth/operation-not-allowed',
+                    'auth/configuration-not-found',
+                    'auth/user-disabled'
+                ];
+                if (err?.isEmailAlreadyInUseHandled) {
+                    console.warn('Tambah user dilewati (email sudah ada di Firebase Auth):', email);
+                    showSyncIndicator('idle');
+                    renderUserModalError(err.message, true);
+                    showToast(`Email "${email}" sudah terdaftar di Firebase Auth. Lihat panduan di dalam form.`, 'warning');
+                } else if (expectedAuthCodes.includes(err?.code)) {
+                    const msg = mapAuthErrorToIndonesian(err);
+                    console.warn('Tambah user warning:', err?.code);
+                    showSyncIndicator('idle');
+                    renderUserModalError(msg, err?.code === 'auth/email-already-in-use');
+                    showToast(`Gagal menambah user: ${msg}`, 'warning');
+                } else {
+                    const msg = mapAuthErrorToIndonesian(err);
+                    console.error('Gagal membuat user baru:', err);
+                    showSyncIndicator('error');
+                    renderUserModalError(msg, false);
+                    showToast(`Gagal menambah user: ${msg}`, 'error');
+                }
             } finally {
                 if (secApp) {
                     try { await deleteApp(secApp); } catch (e) {}
@@ -4681,6 +4842,7 @@
             document.getElementById('userRole').value = u.role;
             if (u.email && !u.isLegacy) document.getElementById('userResetPassWrap').classList.remove('hidden');
             else document.getElementById('userResetPassWrap').classList.add('hidden');
+            clearUserModalError();
             openModal('userModal');
         }
 
@@ -4721,7 +4883,7 @@
                 showToast('Tidak dapat menghapus akun yang sedang digunakan!', 'error');
                 return;
             }
-            showConfirm(`Hapus profil user "${u.username}" dari aplikasi? (User tidak akan bisa masuk ke WMS lagi).`, async () => {
+            showConfirm(`Hapus profil user "${u.username}" dari aplikasi? (User tidak akan bisa masuk ke WMS lagi).\n\nCatatan: Email tetap tersimpan di Firebase Authentication. Untuk mendaftarkannya ulang nanti, gunakan password lama akun tersebut atau hapus emailnya dulu di Firebase Console → Authentication → Users.`, async () => {
                 showSyncIndicator('loading');
                 try {
                     await deleteDoc(getDocRef(COLLECTIONS.users, id));
