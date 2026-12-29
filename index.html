@@ -541,12 +541,12 @@
                 <div class="max-w-2xl mx-auto bg-white rounded-2xl shadow-sm p-5 sm:p-6">
                     <div class="mb-5 pb-3 border-b border-gray-100">
                         <h2 class="text-base sm:text-lg font-bold text-gray-800">Catat Transaksi Barang</h2>
-                        <p class="text-xs text-gray-500 mt-0.5">Menggunakan transaksi atomik (<code>runTransaction</code>) untuk mencegah selisih stok pada penggunaan multi-user.</p>
+                        <p class="text-xs text-gray-500 mt-0.5">Pilih <strong>Brand</strong> terlebih dahulu. Daftar produk dan lokasi otomatis menyesuaikan daftar terdaftar &amp; stok tersedia.</p>
                     </div>
                     <form id="trxForm" onsubmit="event.preventDefault(); submitTransaction();" class="space-y-4">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
-                                <label class="block text-sm font-medium text-gray-700">Jenis Transaksi</label>
+                                <label class="block text-sm font-medium text-gray-700">1. Jenis Transaksi</label>
                                 <select id="trxType" onchange="handleTrxTypeChange()" class="mt-1 block w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none" required>
                                     <option value="in">Barang Masuk (Inbound)</option>
                                     <option value="out">Barang Keluar (Outbound)</option>
@@ -554,28 +554,37 @@
                                 </select>
                             </div>
                             <div>
-                                <label class="block text-sm font-medium text-gray-700">Brand Penjual</label>
-                                <select id="trxBrand" onchange="updateAvailableStockInfo()" class="mt-1 block w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none" required></select>
+                                <label class="block text-sm font-medium text-gray-700">2. Brand Penjual <span class="text-red-500">*</span></label>
+                                <select id="trxBrand" onchange="handleTrxBrandChange()" class="mt-1 block w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none" required></select>
                             </div>
                         </div>
+                        <div id="trxBrandNotice" class="hidden"></div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-700">Produk</label>
-                            <select id="trxProduct" onchange="updateAvailableStockInfo()" class="mt-1 block w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none" required></select>
+                            <div class="flex items-center justify-between gap-2">
+                                <label class="block text-sm font-medium text-gray-700">3. Produk</label>
+                                <button type="button" onclick="openEditBrandFromTrx()" id="trxManageBrandBtn" class="hidden admin-only text-[11px] font-semibold text-indigo-600 hover:underline">
+                                    <i class="fas fa-sliders-h mr-1"></i> Atur di List Brand
+                                </button>
+                            </div>
+                            <select id="trxProduct" onchange="handleTrxProductChange()" disabled class="mt-1 block w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-100 text-gray-500 cursor-not-allowed focus:ring-2 focus:ring-blue-500 outline-none transition" required>
+                                <option value="">-- Pilih Brand Terlebih Dahulu --</option>
+                            </select>
+                            <p id="trxProdHint" class="mt-1 text-[11px] text-gray-500">Pilih Brand terlebih dahulu untuk menampilkan produk yang terdaftar.</p>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div id="divFromLoc" class="hidden">
-                                <label id="lblFromLoc" class="block text-sm font-medium text-gray-700">Dari Lokasi</label>
-                                <select id="trxFromLoc" onchange="updateAvailableStockInfo()" class="mt-1 block w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none"></select>
+                                <label id="lblFromLoc" class="block text-sm font-medium text-gray-700">4. Dari Lokasi</label>
+                                <select id="trxFromLoc" onchange="handleTrxFromLocChange()" disabled class="mt-1 block w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-100 text-gray-500 cursor-not-allowed focus:ring-2 focus:ring-blue-500 outline-none transition"></select>
                             </div>
                             <div id="divToLoc" class="hidden">
-                                <label class="block text-sm font-medium text-gray-700">Ke Lokasi</label>
-                                <select id="trxToLoc" class="mt-1 block w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none"></select>
+                                <label id="lblToLoc" class="block text-sm font-medium text-gray-700">4. Ke Lokasi</label>
+                                <select id="trxToLoc" onchange="updateAvailableStockInfo()" disabled class="mt-1 block w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-100 text-gray-500 cursor-not-allowed focus:ring-2 focus:ring-blue-500 outline-none transition"></select>
                             </div>
                         </div>
                         <div id="stockInfo" class="hidden"></div>
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                             <div>
-                                <label class="block text-sm font-medium text-gray-700">Qty</label>
+                                <label class="block text-sm font-medium text-gray-700">5. Qty</label>
                                 <input type="number" id="trxQty" min="1" step="1" inputmode="numeric" placeholder="0" class="mt-1 block w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" required>
                             </div>
                             <div class="sm:col-span-2">
@@ -974,29 +983,118 @@
     </div>
 
     <!-- Brand Add/Edit Modal -->
-    <div id="brandModal" class="fixed inset-0 bg-gray-900/50 hidden items-center justify-center z-50 p-4 overflow-y-auto" onclick="if(event.target === this) closeModal('brandModal')">
-        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden flex flex-col max-h-[90dvh] my-auto">
-            <div class="p-4 border-b flex justify-between items-center shrink-0">
-                <h3 class="font-bold text-gray-800" id="brandModalTitle">Tambah Brand Baru</h3>
+    <div id="brandModal" class="fixed inset-0 bg-gray-900/50 hidden items-center justify-center z-50 p-3 sm:p-4 overflow-y-auto" onclick="if(event.target === this) closeModal('brandModal')">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[92dvh] my-auto">
+            <div class="p-4 border-b flex justify-between items-center bg-gray-50 shrink-0">
+                <div>
+                    <h3 class="font-bold text-gray-800" id="brandModalTitle">Tambah Brand Baru</h3>
+                    <p class="text-[11px] text-gray-500 mt-0.5">Daftarkan produk dan lokasi gudang khusus untuk brand ini agar transaksi lebih terarah.</p>
+                </div>
                 <button type="button" onclick="closeModal('brandModal')" class="text-gray-400 hover:text-gray-600 p-1.5"><i class="fas fa-times"></i></button>
             </div>
-            <form onsubmit="event.preventDefault(); saveBrand();" class="p-5 space-y-4 overflow-y-auto mobile-scroll">
-                <input type="hidden" id="brandId">
-                <div>
-                    <label class="block text-sm font-medium text-gray-700">Kode Brand (Unik)</label>
-                    <input type="text" id="brandCode" placeholder="Contoh: BRD-01" class="mt-1 block w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-base sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none uppercase" required>
+            <form onsubmit="event.preventDefault(); saveBrand();" class="flex flex-col flex-1 min-h-0">
+                <div class="p-4 sm:p-5 space-y-4 overflow-y-auto mobile-scroll flex-1 min-h-0">
+                    <input type="hidden" id="brandId">
+                    <div id="brandLegacyNotice" class="hidden bg-blue-50 border border-blue-200 text-blue-900 px-3.5 py-2.5 rounded-xl text-xs leading-relaxed">
+                        <i class="fas fa-info-circle mr-1.5 text-blue-600"></i> Brand ini belum pernah mengunci daftar produk &amp; lokasi. Centang di bawah diisi otomatis dari riwayat stok yang ada — klik <strong>Simpan Brand</strong> untuk menerapkan aturan filter transaksi.
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Kode Brand (Unik)</label>
+                            <input type="text" id="brandCode" placeholder="Contoh: BRD-01" class="mt-1 block w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-base sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none uppercase" required>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Nama Brand</label>
+                            <input type="text" id="brandName" placeholder="Contoh: Brand Nusantara" class="mt-1 block w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-base sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none" required>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Keterangan / Pemilik</label>
+                        <textarea id="brandDesc" rows="2" placeholder="Catatan mengenai brand / seller ini..." class="mt-1 block w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-base sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
+                    </div>
+
+                    <!-- BAGIAN DAFTAR PRODUK BRAND -->
+                    <div class="bg-indigo-50/60 border border-indigo-200 rounded-xl p-3.5 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-bold text-indigo-950"><i class="fas fa-box mr-1 text-indigo-600"></i> Produk Terdaftar</span>
+                                <span id="brandProdCountBadge" class="text-[10px] font-bold bg-indigo-600 text-white px-2 py-0.5 rounded-full">0 dipilih</span>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 text-[11px]">
+                                <button type="button" onclick="toggleAllBrandModalProducts(true)" class="text-indigo-700 font-semibold hover:underline">Pilih Semua</button>
+                                <span class="text-gray-300">|</span>
+                                <button type="button" onclick="toggleAllBrandModalProducts(false)" class="text-gray-600 font-semibold hover:underline">Kosongkan</button>
+                                <button type="button" onclick="toggleBrandQuickAddProd()" class="ml-1 inline-flex items-center px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition">
+                                    <i class="fas fa-plus mr-1 text-[10px]"></i> Produk Baru
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Mini-form Tambah Produk Baru Langsung dari List Brand -->
+                        <div id="brandQuickAddProdWrap" class="hidden bg-white border border-indigo-200 rounded-xl p-3 space-y-2 shadow-sm">
+                            <p class="text-[11px] font-bold text-indigo-900">Tambah Produk Baru ke Master &amp; Otomatis Daftarkan ke Brand Ini</p>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                <input type="text" id="brandNewProdSku" placeholder="SKU Baru (mis. GKB-01)" onkeydown="if(event.key==='Enter'){event.preventDefault(); quickAddProductInBrandModal();}" class="px-3 py-2 text-xs border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+                                <input type="text" id="brandNewProdName" placeholder="Nama Produk Baru" onkeydown="if(event.key==='Enter'){event.preventDefault(); quickAddProductInBrandModal();}" class="sm:col-span-2 px-3 py-2 text-xs border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+                            </div>
+                            <div class="flex justify-end gap-2">
+                                <button type="button" onclick="toggleBrandQuickAddProd(false)" class="px-3 py-1.5 text-[11px] font-semibold text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50">Tutup</button>
+                                <button type="button" id="btnBrandQuickAddProd" onclick="quickAddProductInBrandModal()" class="px-3 py-1.5 text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition">
+                                    <i class="fas fa-check mr-1"></i> Tambah &amp; Pilih
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="relative">
+                            <i class="fas fa-search absolute left-3 top-2.5 text-gray-400 text-[11px]"></i>
+                            <input type="text" id="brandModalProdSearch" oninput="renderBrandModalProductList()" placeholder="Cari SKU / nama produk..." class="w-full bg-white border border-indigo-200 rounded-lg pl-8 pr-3 py-1.5 text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+                        </div>
+                        <div id="brandModalProdList" class="max-h-44 overflow-y-auto mobile-scroll bg-white border border-indigo-100 rounded-lg p-2 space-y-1"></div>
+                    </div>
+
+                    <!-- BAGIAN DAFTAR LOKASI BRAND -->
+                    <div class="bg-cyan-50/60 border border-cyan-200 rounded-xl p-3.5 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-bold text-cyan-950"><i class="fas fa-warehouse mr-1 text-cyan-600"></i> Lokasi Gudang Terdaftar</span>
+                                <span id="brandLocCountBadge" class="text-[10px] font-bold bg-cyan-700 text-white px-2 py-0.5 rounded-full">0 dipilih</span>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 text-[11px]">
+                                <button type="button" onclick="toggleAllBrandModalLocations(true)" class="text-cyan-800 font-semibold hover:underline">Pilih Semua</button>
+                                <span class="text-gray-300">|</span>
+                                <button type="button" onclick="toggleAllBrandModalLocations(false)" class="text-gray-600 font-semibold hover:underline">Kosongkan</button>
+                                <button type="button" onclick="toggleBrandQuickAddLoc()" class="ml-1 inline-flex items-center px-2.5 py-1 rounded-lg bg-cyan-700 hover:bg-cyan-800 text-white font-semibold transition">
+                                    <i class="fas fa-plus mr-1 text-[10px]"></i> Lokasi Baru
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Mini-form Tambah Lokasi Baru Langsung dari List Brand -->
+                        <div id="brandQuickAddLocWrap" class="hidden bg-white border border-cyan-200 rounded-xl p-3 space-y-2 shadow-sm">
+                            <p class="text-[11px] font-bold text-cyan-900">Tambah Lokasi Gudang Baru &amp; Otomatis Daftarkan ke Brand Ini</p>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                <input type="text" id="brandNewLocCode" placeholder="Kode (mis. RAK-B2)" onkeydown="if(event.key==='Enter'){event.preventDefault(); quickAddLocationInBrandModal();}" class="px-3 py-2 text-xs border border-gray-300 rounded-lg uppercase focus:ring-2 focus:ring-cyan-500 outline-none">
+                                <input type="text" id="brandNewLocName" placeholder="Nama Lokasi" onkeydown="if(event.key==='Enter'){event.preventDefault(); quickAddLocationInBrandModal();}" class="sm:col-span-2 px-3 py-2 text-xs border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none">
+                            </div>
+                            <input type="text" id="brandNewLocDesc" placeholder="Deskripsi lokasi (opsional)" onkeydown="if(event.key==='Enter'){event.preventDefault(); quickAddLocationInBrandModal();}" class="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none">
+                            <div class="flex justify-end gap-2">
+                                <button type="button" onclick="toggleBrandQuickAddLoc(false)" class="px-3 py-1.5 text-[11px] font-semibold text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50">Tutup</button>
+                                <button type="button" id="btnBrandQuickAddLoc" onclick="quickAddLocationInBrandModal()" class="px-3 py-1.5 text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition">
+                                    <i class="fas fa-check mr-1"></i> Tambah &amp; Pilih
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="relative">
+                            <i class="fas fa-search absolute left-3 top-2.5 text-gray-400 text-[11px]"></i>
+                            <input type="text" id="brandModalLocSearch" oninput="renderBrandModalLocationList()" placeholder="Cari kode / nama lokasi..." class="w-full bg-white border border-cyan-200 rounded-lg pl-8 pr-3 py-1.5 text-xs focus:ring-2 focus:ring-cyan-500 outline-none">
+                        </div>
+                        <div id="brandModalLocList" class="max-h-40 overflow-y-auto mobile-scroll bg-white border border-cyan-100 rounded-lg p-2 space-y-1"></div>
+                    </div>
                 </div>
-                <div>
-                    <label class="block text-sm font-medium text-gray-700">Nama Brand</label>
-                    <input type="text" id="brandName" placeholder="Contoh: Brand Nusantara" class="mt-1 block w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-base sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none" required>
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-gray-700">Keterangan / Pemilik</label>
-                    <textarea id="brandDesc" rows="2" placeholder="Catatan mengenai brand / seller ini..." class="mt-1 block w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-base sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
-                </div>
-                <div class="flex justify-end pt-2 space-x-2">
-                    <button type="button" onclick="closeModal('brandModal')" class="px-4 py-2.5 text-sm text-gray-600 border border-gray-300 rounded-xl hover:bg-gray-100">Batal</button>
-                    <button type="submit" id="btnSaveBrand" class="px-4 py-2.5 text-sm bg-blue-600 text-white rounded-xl hover:bg-blue-700 font-medium">Simpan Brand</button>
+                <div class="p-4 border-t bg-gray-50 flex justify-end space-x-2 shrink-0">
+                    <button type="button" onclick="closeModal('brandModal')" class="px-4 py-2.5 text-sm text-gray-600 border border-gray-300 rounded-xl hover:bg-gray-100 bg-white">Batal</button>
+                    <button type="submit" id="btnSaveBrand" class="px-5 py-2.5 text-sm bg-blue-600 text-white rounded-xl hover:bg-blue-700 font-semibold shadow-sm">Simpan Brand</button>
                 </div>
             </form>
         </div>
@@ -1089,9 +1187,11 @@
                     </div>
                 </div>
             </div>
-
-            <div class="p-3.5 sm:p-4 border-t bg-gray-50 flex justify-end shrink-0">
-                <button type="button" onclick="closeModal('brandDetailModal')" class="px-5 py-2.5 text-sm bg-gray-200 text-gray-800 rounded-xl hover:bg-gray-300 font-semibold">Tutup</button>
+            <div class="p-3.5 sm:p-4 border-t bg-gray-50 flex justify-between items-center gap-2 shrink-0">
+                <button type="button" onclick="editActiveDetailBrand()" class="admin-only px-4 py-2.5 text-xs sm:text-sm bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 font-semibold flex items-center">
+                    <i class="fas fa-sliders-h mr-1.5"></i> Atur Produk &amp; Lokasi
+                </button>
+                <button type="button" onclick="closeModal('brandDetailModal')" class="px-5 py-2.5 text-sm bg-gray-200 text-gray-800 rounded-xl hover:bg-gray-300 font-semibold ml-auto">Tutup</button>
             </div>
         </div>
     </div>
@@ -1568,6 +1668,7 @@
             totalByProdBrand: new Map(),
             totalByProd: new Map(),
             brandsByProd: new Map(),
+            locsByBrand: new Map(),
             inByBrand: new Map(),
             outByBrand: new Map(),
             totalStockByBrand: new Map(),
@@ -1577,6 +1678,8 @@
         let currentUser = null;
         let chartInstance = null;
         let activeDetailBrandId = null;
+        let brandModalSelectedProducts = new Set();
+        let brandModalSelectedLocations = new Set();
         let activeBrandHistoryFilter = 'all';
         let brandHistCurrentPage = 1;
         let brandHistPageSize = 50; // mendukung angka atau 'all'
@@ -1649,6 +1752,7 @@
             const totalByProdBrand = new Map();
             const totalByProd = new Map();
             const brandsByProd = new Map();
+            const locsByBrand = new Map();
             const inByBrand = new Map();
             const outByBrand = new Map();
 
@@ -1675,15 +1779,23 @@
                 brandsByProd.get(pid).add(bid);
             };
 
+            const markBrandLoc = (bid, locId) => {
+                if (!bid || !locId || locId === 'loc_packingan') return;
+                if (!locsByBrand.has(bid)) locsByBrand.set(bid, new Set());
+                locsByBrand.get(bid).add(locId);
+            };
+
             const usingCounters = stockCountersMap.size > 0;
 
-            // Statistik inbound/outbound & relasi produk-brand dari SELURUH riwayat transaksi (tanpa batas limit)
+            // Statistik inbound/outbound & relasi produk-brand-lokasi dari SELURUH riwayat transaksi (tanpa batas limit)
             data.transactions.forEach(trx => {
                 if (!trx || !trx.productId) return;
                 const pid = trx.productId;
                 const bid = trx.brandId || 'unassigned';
                 const qty = parseInt(trx.qty, 10) || 0;
                 markBrandProd(pid, bid);
+                if (trx.fromLoc) markBrandLoc(bid, trx.fromLoc);
+                if (trx.toLoc) markBrandLoc(bid, trx.toLoc);
 
                 if (trx.type === 'in') {
                     inByBrand.set(bid, (inByBrand.get(bid) || 0) + qty);
@@ -1712,6 +1824,7 @@
                     const qty = Number(rec.qty) || 0;
                     if (qty !== 0) {
                         markBrandProd(pid, bid);
+                        markBrandLoc(bid, rec.locId);
                         addLocQty(pid, bid, rec.locId, qty);
                         addTotalQty(pid, bid, qty);
                     }
@@ -1744,6 +1857,7 @@
                 totalByProdBrand,
                 totalByProd,
                 brandsByProd,
+                locsByBrand,
                 inByBrand,
                 outByBrand,
                 totalStockByBrand,
@@ -2276,11 +2390,15 @@
             unsubscribers.push(onSnapshot(getColRef(COLLECTIONS.brands), (snap) => {
                 const list = snap.docs.map(docSnap => {
                     const d = docSnap.data() || {};
+                    const hasAssignedProducts = Array.isArray(d.assignedProducts);
+                    const hasAssignedLocations = Array.isArray(d.assignedLocations);
                     return {
                         id: String(d.id || docSnap.id),
                         code: String(d.code || ''),
                         name: String(d.name || ''),
-                        desc: String(d.desc || '')
+                        desc: String(d.desc || ''),
+                        assignedProducts: hasAssignedProducts ? Array.from(new Set(d.assignedProducts.map(String))) : null,
+                        assignedLocations: hasAssignedLocations ? Array.from(new Set(d.assignedLocations.map(String))) : null
                     };
                 }).sort((a, b) => a.code.localeCompare(b.code, 'id'));
                 data.brands = list;
@@ -2449,7 +2567,16 @@
                 if (snapMap.brands) {
                     data.brands = snapMap.brands.docs.map(ds => {
                         const d = ds.data() || {};
-                        return { id: String(d.id || ds.id), code: String(d.code || ''), name: String(d.name || ''), desc: String(d.desc || '') };
+                        const hasAssignedProducts = Array.isArray(d.assignedProducts);
+                        const hasAssignedLocations = Array.isArray(d.assignedLocations);
+                        return {
+                            id: String(d.id || ds.id),
+                            code: String(d.code || ''),
+                            name: String(d.name || ''),
+                            desc: String(d.desc || ''),
+                            assignedProducts: hasAssignedProducts ? Array.from(new Set(d.assignedProducts.map(String))) : null,
+                            assignedLocations: hasAssignedLocations ? Array.from(new Set(d.assignedLocations.map(String))) : null
+                        };
                     }).sort((a, b) => a.code.localeCompare(b.code, 'id'));
                 }
 
@@ -2810,6 +2937,8 @@
             renderFirestorePermissionBanner();
             packinganRecordsMap = new Map();
             stockCountersMap = new Map();
+            brandModalSelectedProducts = new Set();
+            brandModalSelectedLocations = new Set();
             data = createEmptyData();
             rebuildStockIndex();
             resetPasswordVisibility('loginPass');
@@ -3248,88 +3377,80 @@
             return Array.from(keys);
         }
 
-        function refreshActiveViewUI() {
-            if (!currentUser) return;
-            const activeViewEls = document.querySelectorAll('.view-section:not(.hidden)');
-            if (activeViewEls.length === 0) return;
-            const viewId = activeViewEls[0].id.replace('view-', '');
-            if (viewId === 'dashboard') renderDashboard();
-            else if (viewId === 'products') renderProducts();
-            else if (viewId === 'locations') renderLocations();
-            else if (viewId === 'brands') renderBrands();
-            else if (viewId === 'packingan') refreshPackinganLiveSafe();
-            else if (viewId === 'history') renderHistory();
-            else if (viewId === 'users') renderUsers();
-            else if (viewId === 'transactions') refreshTransactionOptionsPreservingSelection();
-        }
-
-        function navigate(viewId) {
-            if (viewId === 'users' && currentUser?.role !== 'admin') {
-                showToast('Akses ditolak. Menu ini khusus Administrator.', 'warning');
-                return;
+        // Ambil daftar ID produk terdaftar pada brand (fallback ke riwayat jika brand legacy belum dikonfigurasi)
+        function getEffectiveBrandProductIds(brandId) {
+            const b = brandMap.get(brandId);
+            if (!b) return [];
+            if (Array.isArray(b.assignedProducts)) {
+                return b.assignedProducts.filter(pid => productMap.has(pid));
             }
-            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
-            document.querySelectorAll('.menu-item').forEach(el => {
-                el.classList.remove('bg-gray-800', 'border-l-4', 'border-blue-500', 'text-white');
-                el.classList.add('text-gray-300');
+            const derived = new Set();
+            stockIndex.brandsByProd.forEach((bSet, pid) => {
+                if (bSet.has(brandId) && productMap.has(pid)) derived.add(pid);
             });
-            document.querySelectorAll('.bnav-item').forEach(btn => {
-                if (btn.dataset.bnav === viewId) {
-                    btn.classList.add('text-blue-600', 'font-semibold');
-                    btn.classList.remove('text-gray-500');
-                } else {
-                    btn.classList.remove('text-blue-600', 'font-semibold');
-                    btn.classList.add('text-gray-500');
-                }
+            return Array.from(derived);
+        }
+
+        function getEffectiveBrandProducts(brandId) {
+            const idSet = new Set(getEffectiveBrandProductIds(brandId));
+            return data.products.filter(p => idSet.has(p.id));
+        }
+
+        // Ambil daftar ID lokasi terdaftar pada brand (fallback ke riwayat jika brand legacy belum dikonfigurasi)
+        function getEffectiveBrandLocationIds(brandId) {
+            const b = brandMap.get(brandId);
+            if (!b) return [];
+            if (Array.isArray(b.assignedLocations)) {
+                return b.assignedLocations.filter(lid => locationMap.has(lid));
+            }
+            const derived = new Set();
+            const lSet = stockIndex.locsByBrand.get(brandId);
+            if (lSet) {
+                lSet.forEach(lid => {
+                    if (locationMap.has(lid)) derived.add(lid);
+                });
+            }
+            return Array.from(derived);
+        }
+
+        function getEffectiveBrandLocations(brandId) {
+            const idSet = new Set(getEffectiveBrandLocationIds(brandId));
+            return data.locations.filter(l => idSet.has(l.id));
+        }
+
+        function getTotalStockForBrandInLocation(brandId, locId) {
+            let sum = 0;
+            stockIndex.byProdBrandLoc.forEach(bMap => {
+                const lMap = bMap.get(brandId);
+                if (!lMap) return;
+                const q = lMap.get(locId) || 0;
+                if (q !== 0) sum += q;
             });
-
-            document.getElementById(`view-${viewId}`)?.classList.remove('hidden');
-            const activeMenu = document.querySelector(`.menu-item[data-target="${viewId}"]`);
-            if (activeMenu) {
-                activeMenu.classList.add('bg-gray-800', 'border-l-4', 'border-blue-500', 'text-white');
-                activeMenu.classList.remove('text-gray-300');
-            }
-
-            const titles = {
-                dashboard: 'Dashboard WMS',
-                locations: 'Manajemen Lokasi',
-                brands: 'Manajemen & List Brand',
-                products: 'Data Master Product',
-                transactions: 'Transaksi Barang',
-                packingan: 'Manajemen Packingan',
-                history: 'Riwayat Transaksi',
-                users: 'Manajemen User'
-            };
-            document.getElementById('pageTitle').textContent = titles[viewId] || 'WMS Pro';
-
-            if (window.innerWidth < 768) toggleSidebar(true);
-
-            if (viewId === 'dashboard') renderDashboard();
-            else if (viewId === 'products') renderProducts();
-            else if (viewId === 'locations') renderLocations();
-            else if (viewId === 'brands') renderBrands();
-            else if (viewId === 'transactions') prepareTransactionForm();
-            else if (viewId === 'packingan') {
-                hasUnsavedPackinganEdits = false;
-                currentPackinganBrandId = document.getElementById('packinganBrand')?.value || '';
-                renderPackingan();
-            } else if (viewId === 'history') renderHistory();
-            else if (viewId === 'users') renderUsers();
+            return sum;
         }
 
-        function goToInboundForBrand(brandId) {
-            navigate('transactions');
-            const typeSel = document.getElementById('trxType');
-            if (typeSel) {
-                typeSel.value = 'in';
-                handleTrxTypeChange();
+        // Daftar urutan lokasi untuk mode AUTO outbound yang hanya mencakup lokasi terdaftar pada brand (Retur dikecualikan)
+        function getAutoEligibleLocIdsForBrand(brandId) {
+            const allowedIds = new Set(getEffectiveBrandLocationIds(brandId));
+            const ordered = [];
+            if (allowedIds.has('loc_transit')) {
+                ordered.push('loc_packingan', 'loc_transit');
             }
-            const brandSel = document.getElementById('trxBrand');
-            if (brandSel && brandId) {
-                brandSel.value = brandId;
-                updateAvailableStockInfo();
+            getRackLocations().forEach(loc => {
+                if (allowedIds.has(loc.id)) ordered.push(loc.id);
+            });
+            return ordered;
+        }
+
+        function openEditBrandFromTrx() {
+            const brandId = document.getElementById('trxBrand')?.value || '';
+            navigate('brands');
+            if (brandId && currentUser?.role === 'admin' && brandMap.has(brandId)) {
+                editBrand(brandId);
             }
         }
+
+        let currentView = 'dashboard';
 
         function toggleSidebar(forceClose = false) {
             const sb = document.getElementById('sidebar');
@@ -3351,6 +3472,84 @@
                     ov.classList.add('hidden');
                 }
             }
+        }
+
+        function navigate(viewName) {
+            let target = viewName || 'dashboard';
+            if (target === 'users' && currentUser?.role !== 'admin') {
+                showToast('Akses ditolak. Menu Manajemen User khusus untuk Administrator.', 'warning');
+                target = 'dashboard';
+            }
+            if (!document.getElementById(`view-${target}`)) target = 'dashboard';
+            currentView = target;
+
+            document.querySelectorAll('.view-section').forEach(sec => sec.classList.add('hidden'));
+            document.getElementById(`view-${target}`)?.classList.remove('hidden');
+
+            document.querySelectorAll('.menu-item').forEach(item => {
+                const isActive = item.dataset.target === target;
+                item.classList.toggle('bg-blue-600', isActive);
+                item.classList.toggle('text-white', isActive);
+                item.classList.toggle('shadow-md', isActive);
+                item.classList.toggle('hover:bg-gray-800', !isActive);
+                const icon = item.querySelector('i');
+                if (icon) {
+                    icon.classList.toggle('text-white', isActive);
+                    icon.classList.toggle('text-gray-400', !isActive);
+                }
+            });
+
+            document.querySelectorAll('.bnav-item').forEach(btn => {
+                const isActive = btn.dataset.bnav === target;
+                btn.classList.toggle('text-blue-600', isActive);
+                btn.classList.toggle('text-gray-500', !isActive);
+                const span = btn.querySelector('span');
+                if (span) {
+                    span.classList.toggle('font-bold', isActive);
+                    span.classList.toggle('font-medium', !isActive);
+                }
+            });
+
+            const titles = {
+                dashboard: 'Dashboard',
+                locations: 'Lokasi Gudang',
+                brands: 'List Brand',
+                products: 'Data Product',
+                transactions: 'Transaksi Barang',
+                packingan: 'Manajemen Packingan',
+                history: 'History / Riwayat',
+                users: 'Manajemen User'
+            };
+            const titleEl = document.getElementById('pageTitle');
+            if (titleEl) titleEl.textContent = titles[target] || 'Dashboard';
+
+            toggleSidebar(true);
+            const mainEl = document.getElementById('mainContent');
+            if (mainEl) mainEl.scrollTop = 0;
+
+            refreshActiveViewUI();
+        }
+
+        function refreshActiveViewUI() {
+            if (currentView === 'dashboard') renderDashboard();
+            else if (currentView === 'locations') renderLocations();
+            else if (currentView === 'brands') renderBrands();
+            else if (currentView === 'products') renderProducts();
+            else if (currentView === 'transactions') prepareTransactionForm();
+            else if (currentView === 'packingan') refreshPackinganLiveSafe();
+            else if (currentView === 'history') renderHistory();
+            else if (currentView === 'users') renderUsers();
+        }
+
+        function goToInboundForBrand(brandId) {
+            navigate('transactions');
+            const typeSel = document.getElementById('trxType');
+            const brandSel = document.getElementById('trxBrand');
+            if (typeSel) typeSel.value = 'in';
+            if (brandSel && brandId && brandMap.has(brandId)) {
+                brandSel.value = brandId;
+            }
+            handleTrxBrandChange();
         }
 
         function openModal(id) {
@@ -3394,686 +3593,23 @@
             document.getElementById('brandName').value = '';
             document.getElementById('brandDesc').value = '';
             document.getElementById('brandModalTitle').textContent = 'Tambah Brand Baru';
+            document.getElementById('brandLegacyNotice')?.classList.add('hidden');
+            brandModalSelectedProducts = new Set();
+            brandModalSelectedLocations = new Set();
+            document.getElementById('brandModalProdSearch').value = '';
+            document.getElementById('brandModalLocSearch').value = '';
+            toggleBrandQuickAddProd(false);
+            toggleBrandQuickAddLoc(false);
+            renderBrandModalProductList();
+            renderBrandModalLocationList();
             openModal('brandModal');
         }
 
-        function openAddUserModal() {
+        function editActiveDetailBrand() {
             if (!ensureAdminAccess()) return;
-            document.getElementById('userId').value = '';
-            document.getElementById('userUsername').value = '';
-            const emailInp = document.getElementById('userEmail');
-            const passInp = document.getElementById('userPassword');
-            emailInp.value = '';
-            emailInp.disabled = false;
-            emailInp.required = true;
-            passInp.value = '';
-            resetPasswordVisibility('userPassword');
-            passInp.required = true;
-            document.getElementById('userEmailWrap').classList.remove('hidden');
-            document.getElementById('userPasswordWrap').classList.remove('hidden');
-            document.getElementById('userActiveWrap').classList.add('hidden');
-            document.getElementById('userResetPassWrap').classList.add('hidden');
-            document.getElementById('userRole').value = 'staff';
-            document.getElementById('userActive').checked = true;
-            document.getElementById('userModalTitle').textContent = 'Tambah User Baru';
-            renderUserBrandCheckboxes([]);
-            toggleUserBrandPermissionWrap();
-            clearUserModalError();
-            openModal('userModal');
-        }
-
-        // =========================================================================
-        // 6. DASHBOARD (ADMIN & TAMPILAN KHUSUS STAFF)
-        // =========================================================================
-        function renderDashboard() {
-            const adminWrap = document.getElementById('adminDashboardContent');
-            const staffWrap = document.getElementById('staffDashboardContent');
-
-            if (currentUser?.role !== 'admin') {
-                if (adminWrap) adminWrap.classList.add('hidden');
-                if (staffWrap) staffWrap.classList.remove('hidden');
-                renderStaffDashboard();
-                return;
-            }
-
-            if (staffWrap) staffWrap.classList.add('hidden');
-            if (adminWrap) adminWrap.classList.remove('hidden');
-
-            document.getElementById('dashTotalProd').textContent = formatNum(data.products.length);
-            document.getElementById('dashTotalLoc').textContent = formatNum(data.locations.length);
-
-            let inBulanIni = 0;
-            let outBulanIni = 0;
-            const now = new Date();
-            const currMonth = now.getMonth();
-            const currYear = now.getFullYear();
-            const prodOutCounter = new Map();
-
-            data.transactions.forEach(t => {
-                if (!t._ts) return;
-                const d = new Date(t._ts);
-                const qty = parseInt(t.qty, 10) || 0;
-                if (d.getMonth() === currMonth && d.getFullYear() === currYear) {
-                    if (t.type === 'in') inBulanIni += qty;
-                    else if (t.type === 'out') {
-                        outBulanIni += qty;
-                        prodOutCounter.set(t.productId, (prodOutCounter.get(t.productId) || 0) + qty);
-                    }
-                }
-            });
-
-            document.getElementById('dashTotalIn').textContent = formatNum(inBulanIni);
-            document.getElementById('dashTotalOut').textContent = formatNum(outBulanIni);
-            updateMultiUserStatusBadges();
-
-            const sortedProds = Array.from(prodOutCounter.entries()).map(([pid, qty]) => {
-                const prod = productMap.get(pid);
-                return { id: pid, name: prod ? prod.name : 'Produk Terhapus', sku: prod ? prod.sku : '-', qty };
-            }).sort((a, b) => b.qty - a.qty).slice(0, 5);
-
-            const fmEl = document.getElementById('dashFastMoving');
-            if (sortedProds.length === 0) {
-                fmEl.innerHTML = '<tr><td colspan="3" class="px-5 py-6 text-center italic text-gray-400">Belum ada data barang keluar bulan ini</td></tr>';
-            } else {
-                fmEl.innerHTML = sortedProds.map(p => `<tr class="border-b border-gray-100 hover:bg-gray-50"><td class="font-mono text-[11px] whitespace-nowrap">${escapeHtml(p.sku)}</td><td class="font-medium text-gray-800"><div class="clamp-2" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div></td><td class="text-right whitespace-nowrap"><span class="bg-red-100 text-red-700 px-2 py-0.5 rounded-md text-[11px] font-semibold">${formatNum(p.qty)} Keluar</span></td></tr>`).join('');
-            }
-            renderChart();
-        }
-
-        function renderStaffDashboard() {
-            const allowedIds = Array.isArray(currentUser?.allowedBrands)
-                ? currentUser.allowedBrands.filter(bid => brandMap.has(bid))
-                : [];
-            const greetingEl = document.getElementById('staffDashGreeting');
-            if (greetingEl) greetingEl.textContent = `Halo, ${currentUser?.username || 'Staff'}`;
-
-            const badgesEl = document.getElementById('staffDashBrandBadges');
-            if (badgesEl) {
-                if (allowedIds.length === 0) {
-                    badgesEl.innerHTML = '<span class="bg-amber-400/20 border border-amber-300/40 text-white text-xs font-semibold px-3 py-1 rounded-full">Belum Ada Brand Diatur</span>';
-                } else {
-                    badgesEl.innerHTML = allowedIds.map(bid => {
-                        const b = brandMap.get(bid);
-                        return `<span class="bg-white/20 border border-white/30 text-white text-xs font-semibold px-2.5 py-1 rounded-full"><i class="fas fa-tag mr-1"></i>${escapeHtml(b ? b.name : bid)}</span>`;
-                    }).join('');
-                }
-            }
-
-            const filterSel = document.getElementById('staffDashBrandFilter');
-            if (filterSel) {
-                const prevVal = filterSel.value;
-                filterSel.innerHTML = `<option value="">Semua Brand Diizinkan (${allowedIds.length})</option>` +
-                    allowedIds.map(bid => {
-                        const b = brandMap.get(bid);
-                        return `<option value="${escapeHtml(bid)}">${escapeHtml(b ? `${b.code} - ${b.name}` : bid)}</option>`;
-                    }).join('');
-                if (prevVal && allowedIds.includes(prevVal)) filterSel.value = prevVal;
-                else filterSel.value = '';
-            }
-
-            const activeBrandFilter = filterSel?.value || '';
-            const searchTerm = (document.getElementById('staffDashSearch')?.value || '').trim().toLowerCase();
-            const targetBrands = activeBrandFilter ? [activeBrandFilter] : allowedIds;
-
-            const rows = [];
-            const uniqueSkuSet = new Set();
-            let sumPhysical = 0;
-            let sumPack = 0;
-
-            targetBrands.forEach(bid => {
-                data.products.forEach(p => {
-                    const bSet = stockIndex.brandsByProd.get(p.id);
-                    const hasRel = (bSet && bSet.has(bid)) || Boolean(p.brandPackingan && Object.prototype.hasOwnProperty.call(p.brandPackingan, bid));
-                    if (!hasRel) return;
-
-                    const summary = getDetailedStockSummary(p.id, bid);
-                    if (summary.totalPhysical === 0 && summary.packTotal === 0 && summary.transitGross === 0) return;
-
-                    if (searchTerm) {
-                        const bName = getBrandLabel(bid).toLowerCase();
-                        if (!p.sku.toLowerCase().includes(searchTerm) && !p.name.toLowerCase().includes(searchTerm) && !bName.includes(searchTerm)) {
-                            return;
-                        }
-                    }
-
-                    uniqueSkuSet.add(`${p.id}__${bid}`);
-                    sumPhysical += summary.totalPhysical;
-                    sumPack += summary.packTotal;
-                    rows.push({ prod: p, brandId: bid, brandName: getBrandLabel(bid), summary });
-                });
-            });
-
-            rows.sort((a, b) => a.brandName.localeCompare(b.brandName, 'id') || a.prod.sku.localeCompare(b.prod.sku, 'id'));
-
-            const elBrands = document.getElementById('staffDashTotalBrands');
-            const elSku = document.getElementById('staffDashTotalSku');
-            const elPhys = document.getElementById('staffDashTotalPhysical');
-            const elPack = document.getElementById('staffDashTotalPack');
-            if (elBrands) elBrands.textContent = formatNum(allowedIds.length);
-            if (elSku) elSku.textContent = formatNum(uniqueSkuSet.size);
-            if (elPhys) elPhys.textContent = formatNum(sumPhysical);
-            if (elPack) elPack.textContent = formatNum(sumPack);
-
-            const tbody = document.getElementById('staffDashStockTableBody');
-            if (!tbody) return;
-
-            if (allowedIds.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="8" class="px-5 py-12 text-center text-gray-500">
-                    <i class="fas fa-lock text-3xl text-amber-400 mb-2 block"></i>
-                    <p class="font-bold text-gray-700">Dashboard Brand Belum Diatur</p>
-                    <p class="text-xs text-gray-400 mt-1">Administrator belum memberikan izin akses Brand untuk akun Anda. Silakan hubungi Admin gudang.</p>
-                </td></tr>`;
-                return;
-            }
-
-            if (rows.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="8" class="px-5 py-8 text-center text-gray-400 italic">Tidak ada stok fisik produk yang tersedia untuk brand / pencarian ini.</td></tr>';
-                return;
-            }
-
-            tbody.innerHTML = rows.map(item => {
-                const { prod, brandId, brandName, summary } = item;
-                const transitText = summary.transitRealDiff < 0
-                    ? `<span class="text-red-600 font-bold">0 (${formatNum(summary.transitRealDiff)})</span>`
-                    : `<span class="text-cyan-800 font-semibold">${formatNum(summary.transitRealDisplay)}</span>`;
-                return `<tr class="border-b border-gray-100 hover:bg-gray-50 transition">
-                    <td class="font-mono text-[11px] font-semibold text-gray-900 whitespace-nowrap">${escapeHtml(prod.sku)}</td>
-                    <td class="font-medium text-gray-800 max-w-[160px] sm:max-w-[240px]"><div class="clamp-2" title="${escapeHtml(prod.name)}">${escapeHtml(prod.name)}</div></td>
-                    <td class="whitespace-nowrap"><span data-id="${escapeHtml(brandId)}" onclick="showBrandDetail(this.dataset.id)" class="cursor-pointer inline-flex items-center px-2 py-0.5 rounded-md text-[10px] sm:text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100 hover:bg-indigo-100 transition">${escapeHtml(brandName)}</span></td>
-                    <td class="text-center font-semibold text-slate-700 whitespace-nowrap">${formatNum(summary.rack)}</td>
-                    <td class="text-center whitespace-nowrap"><span class="inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[11px] font-semibold">${formatNum(summary.packTotal)}</span></td>
-                    <td class="text-center text-[11px] whitespace-nowrap">${transitText}</td>
-                    <td class="text-center text-[11px] font-semibold whitespace-nowrap ${summary.retur > 0 ? 'text-rose-600' : 'text-gray-400'}">${formatNum(summary.retur)}</td>
-                    <td class="text-center whitespace-nowrap"><span class="inline-flex items-center justify-center ${summary.totalPhysical < 0 ? 'bg-red-100 text-red-800' : 'bg-blue-100 text-blue-800'} px-2.5 py-0.5 rounded-full font-extrabold text-[11px]">${formatNum(summary.totalPhysical)}</span></td>
-                </tr>`;
-            }).join('');
-        }
-
-        function renderChart() {
-            const canvas = document.getElementById('transactionChart');
-            if (!canvas || typeof Chart === 'undefined') return;
-            const ctx = canvas.getContext('2d');
-            if (!ctx) return;
-
-            const labels = [];
-            const inData = [];
-            const outData = [];
-            const now = new Date();
-
-            for (let i = 6; i >= 0; i--) {
-                const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-                const key = formatLocalDateInput(d);
-                labels.push(d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' }));
-
-                let dayIn = 0;
-                let dayOut = 0;
-                data.transactions.forEach(t => {
-                    if (!t._ts) return;
-                    if (formatLocalDateInput(new Date(t._ts)) === key) {
-                        const qty = parseInt(t.qty, 10) || 0;
-                        if (t.type === 'in') dayIn += qty;
-                        else if (t.type === 'out') dayOut += qty;
-                    }
-                });
-                inData.push(dayIn);
-                outData.push(dayOut);
-            }
-
-            if (chartInstance) {
-                chartInstance.destroy();
-                chartInstance = null;
-            }
-
-            chartInstance = new Chart(ctx, {
-                type: 'bar',
-                data: {
-                    labels,
-                    datasets: [
-                        {
-                            label: 'Barang Masuk',
-                            data: inData,
-                            backgroundColor: 'rgba(16, 185, 129, 0.85)',
-                            borderRadius: 6
-                        },
-                        {
-                            label: 'Barang Keluar',
-                            data: outData,
-                            backgroundColor: 'rgba(239, 68, 68, 0.85)',
-                            borderRadius: 6
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { position: 'top' }
-                    },
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            ticks: { precision: 0 }
-                        }
-                    }
-                }
-            });
-        }
-
-        // =========================================================================
-        // 7. MANAJEMEN PRODUK
-        // =========================================================================
-        function renderProducts() {
-            const tbody = document.getElementById('productTableBody');
-            if (!tbody) return;
-            const term = (document.getElementById('searchProduct')?.value || '').trim().toLowerCase();
-            const isAdmin = currentUser?.role === 'admin';
-
-            const filtered = data.products.filter(p => {
-                if (!term) return true;
-                return p.sku.toLowerCase().includes(term) || p.name.toLowerCase().includes(term);
-            });
-
-            if (filtered.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="7" class="px-5 py-8 text-center text-gray-400 italic">Belum ada produk yang cocok.</td></tr>';
-                return;
-            }
-
-            tbody.innerHTML = filtered.map(p => {
-                const s = getDetailedStockSummary(p.id, null);
-                const actions = isAdmin
-                    ? `<button type="button" data-id="${escapeHtml(p.id)}" onclick="editProduct(this.dataset.id)" class="text-blue-500 hover:text-blue-700 p-1" title="Edit produk"><i class="fas fa-edit"></i></button>
-                       <button type="button" data-id="${escapeHtml(p.id)}" onclick="deleteProduct(this.dataset.id)" class="text-red-500 hover:text-red-700 p-1" title="Hapus produk"><i class="fas fa-trash"></i></button>`
-                    : '<span class="text-xs text-gray-400">-</span>';
-                const transitDisplay = s.transitRealDiff < 0
-                    ? `<span class="text-red-600 font-bold" title="Selisih pack melebihi transit">0 (${formatNum(s.transitRealDiff)})</span>`
-                    : formatNum(s.transitRealDisplay);
-                return `<tr class="border-b border-gray-100 hover:bg-gray-50 transition">
-                    <td class="font-mono text-[11px] font-semibold text-gray-900 whitespace-nowrap">${escapeHtml(p.sku)}</td>
-                    <td class="font-medium text-gray-800 max-w-[160px] sm:max-w-[260px]"><div class="clamp-2" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div></td>
-                    <td class="text-center whitespace-nowrap font-medium text-slate-700">${formatNum(s.rack)}</td>
-                    <td class="text-center whitespace-nowrap"><span class="inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[11px] font-semibold">${formatNum(s.packTotal)}</span></td>
-                    <td class="text-center whitespace-nowrap text-cyan-800 font-medium">${transitDisplay}</td>
-                    <td class="text-center whitespace-nowrap">
-                        <button type="button" data-id="${escapeHtml(p.id)}" onclick="showProductStockDetail(this.dataset.id)" class="inline-flex items-center justify-center ${s.totalPhysical < 0 ? 'bg-red-100 text-red-800 hover:bg-red-200' : 'bg-blue-100 text-blue-800 hover:bg-blue-200'} px-2.5 py-0.5 rounded-full font-extrabold text-[11px] transition" title="Lihat rincian stok per lokasi &amp; brand">${formatNum(s.totalPhysical)}</button>
-                    </td>
-                    <td class="text-center whitespace-nowrap">${actions}</td>
-                </tr>`;
-            }).join('');
-        }
-
-        function editProduct(id) {
-            if (!ensureAdminAccess()) return;
-            const p = productMap.get(id);
-            if (!p) return;
-            document.getElementById('prodId').value = p.id;
-            document.getElementById('prodSku').value = p.sku;
-            document.getElementById('prodName').value = p.name;
-            document.getElementById('productModalTitle').textContent = 'Edit Produk';
-            openModal('productModal');
-        }
-
-        async function saveProduct() {
-            if (!ensureAdminAccess()) return;
-            const id = document.getElementById('prodId').value;
-            const sku = document.getElementById('prodSku').value.trim();
-            const name = document.getElementById('prodName').value.trim();
-            if (!sku || !name) {
-                showToast('SKU dan Nama Produk wajib diisi.', 'warning');
-                return;
-            }
-            const dup = data.products.find(p => p.sku.toLowerCase() === sku.toLowerCase() && p.id !== id);
-            if (dup) {
-                showToast(`Kode SKU "${sku}" sudah digunakan oleh produk lain.`, 'warning');
-                return;
-            }
-            const btn = document.getElementById('btnSaveProduct');
-            if (btn) btn.disabled = true;
-            showSyncIndicator('loading');
-            try {
-                const targetId = id || generateUniqueId('P');
-                await setDoc(getDocRef(COLLECTIONS.products, targetId), { id: targetId, sku, name }, { merge: true });
-                closeModal('productModal');
-                showSyncIndicator('success');
-                showToast(id ? 'Produk berhasil diperbarui!' : 'Produk baru berhasil ditambahkan!', 'success');
-            } catch (err) {
-                console.error('Gagal menyimpan produk:', err);
-                showSyncIndicator('error');
-                showToast(`Gagal menyimpan produk: ${mapAuthErrorToIndonesian(err)}`, 'error');
-            } finally {
-                if (btn) btn.disabled = false;
-            }
-        }
-
-        function deleteProduct(id) {
-            if (!ensureAdminAccess()) return;
-            const p = productMap.get(id);
-            if (!p) return;
-            if (hasAnyNonZeroStockForProduct(id)) {
-                showToast(`Tidak bisa menghapus "${p.name}" karena masih memiliki saldo stok aktif.`, 'warning');
-                return;
-            }
-            showConfirm(`Hapus produk "${p.sku} - ${p.name}"?\nData packingan terkait juga akan dihapus.`, async () => {
-                showSyncIndicator('loading');
-                try {
-                    const ops = [{ type: 'delete', ref: getDocRef(COLLECTIONS.products, id) }];
-                    packinganRecordsMap.forEach(rec => {
-                        if (rec.productId === id) {
-                            ops.push({ type: 'delete', ref: getDocRef(COLLECTIONS.packingan, rec.id) });
-                        }
-                    });
-                    if (!permissionDeniedCollections.has('stocks')) {
-                        stockCountersMap.forEach(rec => {
-                            if (rec.productId === id) {
-                                ops.push({ type: 'delete', ref: getDocRef(COLLECTIONS.stocks, rec.id) });
-                            }
-                        });
-                    }
-                    await commitChunkedOperations(ops);
-                    showSyncIndicator('success');
-                    showToast('Produk berhasil dihapus.', 'success');
-                } catch (err) {
-                    console.error('Gagal menghapus produk:', err);
-                    showSyncIndicator('error');
-                    showToast(`Gagal menghapus produk: ${mapAuthErrorToIndonesian(err)}`, 'error');
-                }
-            }, 'Hapus Produk', null, 'Ya, Hapus');
-        }
-
-        function showProductStockDetail(prodId) {
-            const prod = productMap.get(prodId);
-            if (!prod) return;
-            document.getElementById('stockDetailProdName').textContent = prod.name;
-            document.getElementById('stockDetailProdSku').textContent = prod.sku;
-
-            const cont = document.getElementById('stockDetailLocations');
-            const itemsHtml = [];
-            const bMap = stockIndex.byProdBrandLoc.get(prodId);
-
-            if (bMap) {
-                bMap.forEach((lMap, bKey) => {
-                    lMap.forEach((stock, locId) => {
-                        if (stock === 0 || locId === 'loc_transit') return;
-                        itemsHtml.push(`<div class="flex items-center justify-between bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm">
-                            <div class="min-w-0 pr-2">
-                                <p class="font-bold text-gray-800 truncate">${escapeHtml(getLocationLabel(locId))}</p>
-                                <p class="text-[11px] text-indigo-600 font-semibold">${escapeHtml(getBrandLabel(bKey))}</p>
-                            </div>
-                            <span class="font-extrabold ${stock < 0 ? 'text-red-600' : 'text-blue-700'} whitespace-nowrap">${formatNum(stock)}</span>
-                        </div>`);
-                    });
-                });
-            }
-
-            getAllKnownBrandKeysForProduct(prodId).forEach(bKey => {
-                const bSum = getDetailedStockSummary(prodId, bKey);
-                if (bSum.transitGross !== 0 || bSum.packTotal > 0) {
-                    const diffCls = bSum.transitRealDiff < 0 ? 'text-red-600' : 'text-cyan-800';
-                    itemsHtml.push(`<div class="bg-cyan-50/70 border border-cyan-200 rounded-xl px-3.5 py-2.5 text-xs space-y-1">
-                        <div class="flex justify-between items-center">
-                            <p class="font-bold text-cyan-950">Area Transit &amp; Packingan</p>
-                            <span class="font-semibold text-indigo-700">${escapeHtml(getBrandLabel(bKey))}</span>
-                        </div>
-                        <div class="grid grid-cols-3 gap-2 pt-1 text-center">
-                            <div class="bg-white rounded-lg p-1.5 border border-cyan-100"><p class="text-[10px] text-gray-500">Fisik Area</p><p class="font-bold text-gray-800">${formatNum(bSum.transitGross)}</p></div>
-                            <div class="bg-white rounded-lg p-1.5 border border-emerald-100"><p class="text-[10px] text-emerald-600">Packingan</p><p class="font-bold text-emerald-700">${formatNum(bSum.packTotal)}</p></div>
-                            <div class="bg-white rounded-lg p-1.5 border border-cyan-100"><p class="text-[10px] text-cyan-700">Sisa Transit</p><p class="font-bold ${diffCls}">${formatNum(bSum.transitRealDiff)}</p></div>
-                        </div>
-                    </div>`);
-                }
-            });
-
-            cont.innerHTML = itemsHtml.length > 0
-                ? itemsHtml.join('')
-                : '<p class="text-sm text-gray-400 italic text-center py-6">Belum ada stok di lokasi mana pun.</p>';
-            document.getElementById('stockDetailTotal').textContent = formatNum(getTotalStock(prodId, null));
-            openModal('productStockDetailModal');
-        }
-
-        // =========================================================================
-        // 8. MANAJEMEN LOKASI GUDANG
-        // =========================================================================
-        function renderLocations() {
-            const grid = document.getElementById('locationGrid');
-            if (!grid) return;
-            const isAdmin = currentUser?.role === 'admin';
-
-            if (data.locations.length === 0) {
-                grid.innerHTML = '<div class="col-span-full bg-white rounded-2xl p-8 text-center text-gray-400 italic">Belum ada lokasi gudang.</div>';
-                return;
-            }
-
-            grid.innerHTML = data.locations.map(loc => {
-                let totalQty = 0;
-                const skuSet = new Set();
-                stockIndex.byProdBrandLoc.forEach((bMap, pid) => {
-                    bMap.forEach(lMap => {
-                        const q = lMap.get(loc.id) || 0;
-                        if (q !== 0) {
-                            totalQty += q;
-                            skuSet.add(pid);
-                        }
-                    });
-                });
-
-                const badgeHtml = loc.isSystem
-                    ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 uppercase">Sistem</span>'
-                    : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 uppercase">Rak</span>';
-
-                const adminBtns = (!loc.isSystem && isAdmin)
-                    ? `<div class="flex items-center space-x-1" onclick="event.stopPropagation()">
-                        <button type="button" data-id="${escapeHtml(loc.id)}" onclick="editLocation(this.dataset.id)" class="text-blue-500 hover:bg-blue-50 p-1.5 rounded-lg transition" title="Edit"><i class="fas fa-edit text-xs"></i></button>
-                        <button type="button" data-id="${escapeHtml(loc.id)}" onclick="deleteLocation(this.dataset.id)" class="text-red-500 hover:bg-red-50 p-1.5 rounded-lg transition" title="Hapus"><i class="fas fa-trash text-xs"></i></button>
-                    </div>`
-                    : '';
-
-                return `<div data-id="${escapeHtml(loc.id)}" onclick="showLocationDetail(this.dataset.id)" class="bg-white rounded-2xl shadow-sm border border-gray-100 hover:border-blue-300 hover:shadow-md p-5 cursor-pointer transition flex flex-col justify-between">
-                    <div>
-                        <div class="flex justify-between items-start gap-2 mb-2">
-                            <span class="font-mono text-xs font-bold bg-gray-100 text-gray-700 px-2.5 py-0.5 rounded-lg">${escapeHtml(loc.code)}</span>
-                            <div class="flex items-center gap-1.5">${badgeHtml}${adminBtns}</div>
-                        </div>
-                        <h3 class="text-base font-bold text-gray-800 mb-1">${escapeHtml(loc.name)}</h3>
-                        <p class="text-xs text-gray-500 line-clamp-2 min-h-[2rem]">${escapeHtml(loc.desc || 'Tidak ada deskripsi')}</p>
-                    </div>
-                    <div class="mt-4 pt-3 border-t border-gray-100 flex justify-between items-center text-xs">
-                        <span class="text-gray-500"><i class="fas fa-box mr-1"></i> ${formatNum(skuSet.size)} SKU</span>
-                        <span class="font-extrabold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full">${formatNum(totalQty)} pcs</span>
-                    </div>
-                </div>`;
-            }).join('');
-        }
-
-        function editLocation(id) {
-            if (!ensureAdminAccess()) return;
-            const loc = locationMap.get(id);
-            if (!loc || loc.isSystem) return;
-            document.getElementById('locId').value = loc.id;
-            document.getElementById('locCode').value = loc.code;
-            document.getElementById('locName').value = loc.name;
-            document.getElementById('locDesc').value = loc.desc || '';
-            document.getElementById('locationModalTitle').textContent = 'Edit Lokasi Gudang';
-            openModal('locationModal');
-        }
-
-        async function saveLocation() {
-            if (!ensureAdminAccess()) return;
-            const id = document.getElementById('locId').value;
-            const code = document.getElementById('locCode').value.trim().toUpperCase();
-            const name = document.getElementById('locName').value.trim();
-            const desc = document.getElementById('locDesc').value.trim();
-            if (!code || !name) {
-                showToast('Kode dan Nama Lokasi wajib diisi.', 'warning');
-                return;
-            }
-            const dup = data.locations.find(l => l.code.toUpperCase() === code && l.id !== id);
-            if (dup) {
-                showToast(`Kode lokasi "${code}" sudah digunakan.`, 'warning');
-                return;
-            }
-            const btn = document.getElementById('btnSaveLocation');
-            if (btn) btn.disabled = true;
-            showSyncIndicator('loading');
-            try {
-                const targetId = id || generateUniqueId('L');
-                await setDoc(getDocRef(COLLECTIONS.locations, targetId), { id: targetId, code, name, desc, isSystem: false }, { merge: true });
-                closeModal('locationModal');
-                showSyncIndicator('success');
-                showToast(id ? 'Lokasi berhasil diperbarui!' : 'Lokasi baru berhasil ditambahkan!', 'success');
-            } catch (err) {
-                console.error('Gagal menyimpan lokasi:', err);
-                showSyncIndicator('error');
-                showToast(`Gagal menyimpan lokasi: ${mapAuthErrorToIndonesian(err)}`, 'error');
-            } finally {
-                if (btn) btn.disabled = false;
-            }
-        }
-
-        function deleteLocation(id) {
-            if (!ensureAdminAccess()) return;
-            const loc = locationMap.get(id);
-            if (!loc || loc.isSystem) return;
-            if (hasAnyNonZeroStockForLocation(id)) {
-                showToast(`Tidak bisa menghapus "${loc.name}" karena masih menyimpan stok barang.`, 'warning');
-                return;
-            }
-            showConfirm(`Hapus lokasi "${loc.code} - ${loc.name}"?`, async () => {
-                showSyncIndicator('loading');
-                try {
-                    const ops = [{ type: 'delete', ref: getDocRef(COLLECTIONS.locations, id) }];
-                    if (!permissionDeniedCollections.has('stocks')) {
-                        stockCountersMap.forEach(rec => {
-                            if (rec.locId === id) {
-                                ops.push({ type: 'delete', ref: getDocRef(COLLECTIONS.stocks, rec.id) });
-                            }
-                        });
-                    }
-                    await commitChunkedOperations(ops);
-                    showSyncIndicator('success');
-                    showToast('Lokasi berhasil dihapus.', 'success');
-                } catch (err) {
-                    console.error('Gagal menghapus lokasi:', err);
-                    showSyncIndicator('error');
-                    showToast(`Gagal menghapus lokasi: ${mapAuthErrorToIndonesian(err)}`, 'error');
-                }
-            }, 'Hapus Lokasi', null, 'Ya, Hapus');
-        }
-
-        function showLocationDetail(locId) {
-            const loc = locationMap.get(locId);
-            if (!loc) return;
-            document.getElementById('detailLocName').textContent = loc.name;
-            document.getElementById('detailLocCode').textContent = loc.code;
-            document.getElementById('detailLocDesc').textContent = loc.desc || 'Tidak ada keterangan tambahan.';
-
-            const items = [];
-            data.products.forEach(p => {
-                if (locId === 'loc_transit') {
-                    // Iterasi semua brand terkait produk agar produk dengan packingan > 0 tanpa stok transit tetap tampil
-                    getAllKnownBrandKeysForProduct(p.id).forEach(bKey => {
-                        const tGross = getTransitGrossStock(p.id, bKey);
-                        const pack = getPackinganBreakdown(p.id, bKey);
-                        if (tGross !== 0 || pack.total > 0) {
-                            items.push({ prod: p, bKey, qty: tGross, pack });
-                        }
-                    });
-                } else {
-                    const bMap = stockIndex.byProdBrandLoc.get(p.id);
-                    if (!bMap) return;
-                    bMap.forEach((lMap, bKey) => {
-                        const qty = lMap.get(locId) || 0;
-                        if (qty !== 0) items.push({ prod: p, bKey, qty, pack: null });
-                    });
-                }
-            });
-
-            items.sort((a, b) => a.prod.sku.localeCompare(b.prod.sku, 'id'));
-            const cont = document.getElementById('detailLocProducts');
-            if (items.length === 0) {
-                cont.innerHTML = '<p class="text-sm text-gray-400 italic text-center py-6">Tidak ada barang di lokasi ini.</p>';
-            } else {
-                cont.innerHTML = items.map(it => {
-                    const extraPack = it.pack
-                        ? `<p class="text-[10px] text-emerald-700 font-medium mt-0.5">Pack: ${formatNum(it.pack.total)} (S:${formatNum(it.pack.single)} / B:${formatNum(it.pack.bundle)}) &bull; Sisa Real: ${formatNum(it.qty - it.pack.total)}</p>`
-                        : '';
-                    return `<div class="flex items-center justify-between bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm">
-                        <div class="min-w-0 pr-2">
-                            <p class="font-bold text-gray-800 truncate">${escapeHtml(it.prod.name)}</p>
-                            <p class="text-[11px] font-mono text-gray-500">${escapeHtml(it.prod.sku)} &bull; <span class="text-indigo-600 font-sans font-semibold">${escapeHtml(getBrandLabel(it.bKey))}</span></p>
-                            ${extraPack}
-                        </div>
-                        <span class="font-extrabold ${it.qty < 0 ? 'text-red-600' : 'text-blue-700'} bg-white px-2.5 py-1 rounded-lg border border-gray-200 whitespace-nowrap">${formatNum(it.qty)} pcs</span>
-                    </div>`;
-                }).join('');
-            }
-            openModal('locationDetailModal');
-        }
-
-        // =========================================================================
-        // 9. MANAJEMEN BRAND & DETAIL RIWAYAT BRAND
-        // =========================================================================
-        function renderBrands() {
-            const grid = document.getElementById('brandGrid');
-            if (!grid) return;
-            const term = (document.getElementById('searchBrand')?.value || '').trim().toLowerCase();
-            const isAdmin = currentUser?.role === 'admin';
-
-            const filtered = data.brands.filter(b => {
-                if (!term) return true;
-                return b.code.toLowerCase().includes(term) || b.name.toLowerCase().includes(term);
-            });
-
-            if (filtered.length === 0) {
-                grid.innerHTML = '<div class="col-span-full bg-white rounded-2xl p-8 text-center text-gray-400 italic">Belum ada brand yang cocok.</div>';
-                return;
-            }
-
-            grid.innerHTML = filtered.map(b => {
-                const curStock = stockIndex.totalStockByBrand.get(b.id) || 0;
-                const skuCount = stockIndex.activeSkuByBrand.get(b.id) || 0;
-                const totalIn = stockIndex.inByBrand.get(b.id) || 0;
-                const totalOut = stockIndex.outByBrand.get(b.id) || 0;
-
-                const adminBtns = isAdmin
-                    ? `<div class="flex items-center space-x-1" onclick="event.stopPropagation()">
-                        <button type="button" data-id="${escapeHtml(b.id)}" onclick="editBrand(this.dataset.id)" class="text-blue-500 hover:bg-blue-50 p-1.5 rounded-lg transition" title="Edit Brand"><i class="fas fa-edit text-xs"></i></button>
-                        <button type="button" data-id="${escapeHtml(b.id)}" onclick="deleteBrand(this.dataset.id)" class="text-red-500 hover:bg-red-50 p-1.5 rounded-lg transition" title="Hapus Brand"><i class="fas fa-trash text-xs"></i></button>
-                    </div>`
-                    : '';
-
-                return `<div data-id="${escapeHtml(b.id)}" onclick="showBrandDetail(this.dataset.id)" class="bg-white rounded-2xl shadow-sm border border-gray-100 hover:border-indigo-300 hover:shadow-md p-5 cursor-pointer transition flex flex-col justify-between">
-                    <div>
-                        <div class="flex justify-between items-start gap-2 mb-2">
-                            <span class="font-mono text-xs font-bold bg-indigo-50 text-indigo-700 px-2.5 py-0.5 rounded-lg">${escapeHtml(b.code)}</span>
-                            ${adminBtns}
-                        </div>
-                        <h3 class="text-base font-bold text-gray-800 mb-1">${escapeHtml(b.name)}</h3>
-                        <p class="text-xs text-gray-500 line-clamp-2 min-h-[2rem]">${escapeHtml(b.desc || 'Tidak ada keterangan')}</p>
-                    </div>
-                    <div class="mt-4 pt-3 border-t border-gray-100 space-y-2">
-                        <div class="grid grid-cols-3 gap-1.5 text-center text-[11px]">
-                            <div class="bg-blue-50 rounded-lg py-1"><p class="text-gray-500 text-[9px] uppercase">Stok</p><p class="font-extrabold text-blue-700">${formatNum(curStock)}</p></div>
-                            <div class="bg-green-50 rounded-lg py-1"><p class="text-gray-500 text-[9px] uppercase">Masuk</p><p class="font-extrabold text-green-700">${formatNum(totalIn)}</p></div>
-                            <div class="bg-red-50 rounded-lg py-1"><p class="text-gray-500 text-[9px] uppercase">Keluar</p><p class="font-extrabold text-red-700">${formatNum(totalOut)}</p></div>
-                        </div>
-                        <div class="flex justify-between items-center text-[11px]">
-                            <span class="text-gray-500">${formatNum(skuCount)} SKU aktif</span>
-                            <button type="button" data-id="${escapeHtml(b.id)}" onclick="event.stopPropagation(); goToInboundForBrand(this.dataset.id)" class="text-indigo-600 hover:underline font-semibold">+ Barang Masuk</button>
-                        </div>
-                    </div>
-                </div>`;
-            }).join('');
-        }
-
-        function editBrand(id) {
-            if (!ensureAdminAccess()) return;
-            const b = brandMap.get(id);
-            if (!b) return;
-            document.getElementById('brandId').value = b.id;
-            document.getElementById('brandCode').value = b.code;
-            document.getElementById('brandName').value = b.name;
-            document.getElementById('brandDesc').value = b.desc || '';
-            document.getElementById('brandModalTitle').textContent = 'Edit Brand';
-            openModal('brandModal');
+            const bid = activeDetailBrandId;
+            closeModal('brandDetailModal');
+            if (bid) editBrand(bid);
         }
 
         async function saveBrand() {
@@ -4091,22 +3627,65 @@
                 showToast(`Kode brand "${code}" sudah digunakan.`, 'warning');
                 return;
             }
-            const btn = document.getElementById('btnSaveBrand');
-            if (btn) btn.disabled = true;
-            showSyncIndicator('loading');
-            try {
-                const targetId = id || generateUniqueId('BRD');
-                await setDoc(getDocRef(COLLECTIONS.brands, targetId), { id: targetId, code, name, desc }, { merge: true });
-                closeModal('brandModal');
-                showSyncIndicator('success');
-                showToast(id ? 'Brand berhasil diperbarui!' : 'Brand baru berhasil ditambahkan!', 'success');
-            } catch (err) {
-                console.error('Gagal menyimpan brand:', err);
-                showSyncIndicator('error');
-                showToast(`Gagal menyimpan brand: ${mapAuthErrorToIndonesian(err)}`, 'error');
-            } finally {
-                if (btn) btn.disabled = false;
+
+            const assignedProducts = Array.from(brandModalSelectedProducts).filter(pid => productMap.has(pid));
+            const assignedLocations = Array.from(brandModalSelectedLocations).filter(lid => locationMap.has(lid));
+
+            const performSave = async () => {
+                const btn = document.getElementById('btnSaveBrand');
+                if (btn) btn.disabled = true;
+                showSyncIndicator('loading');
+                try {
+                    const targetId = id || generateUniqueId('BRD');
+                    await setDoc(getDocRef(COLLECTIONS.brands, targetId), {
+                        id: targetId,
+                        code,
+                        name,
+                        desc,
+                        assignedProducts,
+                        assignedLocations
+                    }, { merge: true });
+                    closeModal('brandModal');
+                    showSyncIndicator('success');
+                    showToast(id ? 'Brand beserta daftar produk & lokasi berhasil diperbarui!' : 'Brand baru berhasil ditambahkan!', 'success');
+                } catch (err) {
+                    console.error('Gagal menyimpan brand:', err);
+                    showSyncIndicator('error');
+                    showToast(`Gagal menyimpan brand: ${mapAuthErrorToIndonesian(err)}`, 'error');
+                } finally {
+                    if (btn) btn.disabled = false;
+                }
+            };
+
+            // Beri peringatan bila admin melepas produk/lokasi yang masih memiliki saldo stok aktif pada brand ini
+            if (id) {
+                const warnProds = data.products
+                    .filter(p => !assignedProducts.includes(p.id) && getTotalStock(p.id, id) > 0)
+                    .map(p => `${p.sku} (${formatNum(getTotalStock(p.id, id))} pcs)`);
+                const warnLocs = data.locations
+                    .filter(l => !assignedLocations.includes(l.id) && getTotalStockForBrandInLocation(id, l.id) > 0)
+                    .map(l => `${l.code} - ${l.name} (${formatNum(getTotalStockForBrandInLocation(id, l.id))} pcs)`);
+
+                if (warnProds.length > 0 || warnLocs.length > 0) {
+                    const lines = [];
+                    if (warnProds.length > 0) {
+                        lines.push(`Produk berstok yang dilepas:\n- ${warnProds.slice(0, 5).join('\n- ')}${warnProds.length > 5 ? '\n...' : ''}`);
+                    }
+                    if (warnLocs.length > 0) {
+                        lines.push(`Lokasi berstok yang dilepas:\n- ${warnLocs.slice(0, 5).join('\n- ')}${warnLocs.length > 5 ? '\n...' : ''}`);
+                    }
+                    showConfirm(
+                        `${lines.join('\n\n')}\n\nItem yang dilepas tidak akan muncul di pilihan transaksi hingga didaftarkan kembali. Tetap simpan?`,
+                        performSave,
+                        'Item Berstok Akan Disembunyikan',
+                        null,
+                        'Tetap Simpan'
+                    );
+                    return;
+                }
             }
+
+            await performSave();
         }
 
         function deleteBrand(id) {
@@ -4159,6 +3738,19 @@
             document.getElementById('detailBrandTotalOut').textContent = formatNum(stockIndex.outByBrand.get(brandId) || 0);
 
             const stockCont = document.getElementById('brandTabStock');
+            const regProds = getEffectiveBrandProducts(brandId);
+            const regLocs = getEffectiveBrandLocations(brandId);
+            const configBannerHtml = `<div class="bg-gray-50 border border-gray-200 rounded-xl p-3 space-y-2 text-xs">
+                <div>
+                    <p class="font-bold text-indigo-800 mb-1"><i class="fas fa-box mr-1"></i>Produk Terdaftar untuk Transaksi (${formatNum(regProds.length)}):</p>
+                    <div class="flex flex-wrap gap-1">${regProds.length ? regProds.map(p => `<span class="bg-indigo-50 text-indigo-700 border border-indigo-100 px-2 py-0.5 rounded font-mono text-[10px]">${escapeHtml(p.sku)}</span>`).join('') : '<span class="text-gray-400 italic">Belum ada produk terdaftar</span>'}</div>
+                </div>
+                <div>
+                    <p class="font-bold text-cyan-900 mb-1"><i class="fas fa-warehouse mr-1"></i>Lokasi Terdaftar untuk Transaksi (${formatNum(regLocs.length)}):</p>
+                    <div class="flex flex-wrap gap-1">${regLocs.length ? regLocs.map(l => `<span class="bg-cyan-50 text-cyan-800 border border-cyan-100 px-2 py-0.5 rounded text-[10px] font-semibold">${escapeHtml(l.code)} - ${escapeHtml(l.name)}</span>`).join('') : '<span class="text-gray-400 italic">Belum ada lokasi terdaftar</span>'}</div>
+                </div>
+            </div>`;
+
             const prodItems = [];
             data.products.forEach(p => {
                 const lMap = stockIndex.byProdBrandLoc.get(p.id)?.get(brandId);
@@ -4175,9 +3767,9 @@
             });
 
             if (prodItems.length === 0) {
-                stockCont.innerHTML = '<p class="text-sm text-gray-400 italic text-center py-8">Belum ada stok produk untuk brand ini.</p>';
+                stockCont.innerHTML = configBannerHtml + '<p class="text-sm text-gray-400 italic text-center py-6">Belum ada stok produk untuk brand ini.</p>';
             } else {
-                stockCont.innerHTML = prodItems.map(it => {
+                stockCont.innerHTML = configBannerHtml + prodItems.map(it => {
                     const locBadges = it.locDetails.map(txt => `<span class="bg-gray-100 text-gray-700 text-[11px] font-medium px-2 py-0.5 rounded-md">${escapeHtml(txt)}</span>`).join('');
                     return `<div class="border border-gray-200 rounded-xl p-3.5 bg-gray-50/50 space-y-2">
                         <div class="flex justify-between items-start gap-2">
@@ -4303,84 +3895,1347 @@
         }
 
         // =========================================================================
-        // 10. TRANSAKSI ATOMIK (runTransaction)
+        // 6. DASHBOARD (ADMIN & STAFF) + GRAFIK CHART.JS
         // =========================================================================
-        function populateTransactionSelects() {
-            const brandSel = document.getElementById('trxBrand');
-            const prodSel = document.getElementById('trxProduct');
-            if (brandSel) {
-                brandSel.innerHTML = '<option value="">-- Pilih Brand --</option>' +
-                    data.brands.map(b => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.code)} - ${escapeHtml(b.name)}</option>`).join('');
+        /**
+         * Merender tampilan Dashboard sesuai role aktif (Admin atau Staff).
+         */
+        function renderDashboard() {
+            const adminWrap = document.getElementById('adminDashboardContent');
+            const staffWrap = document.getElementById('staffDashboardContent');
+
+            if (currentUser?.role === 'staff') {
+                adminWrap?.classList.add('hidden');
+                staffWrap?.classList.remove('hidden');
+                renderStaffDashboard();
+                return;
             }
-            if (prodSel) {
-                prodSel.innerHTML = '<option value="">-- Pilih Produk --</option>' +
-                    data.products.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.sku)} - ${escapeHtml(p.name)}</option>`).join('');
+
+            adminWrap?.classList.remove('hidden');
+            staffWrap?.classList.add('hidden');
+
+            const now = new Date();
+            const currMonth = now.getMonth();
+            const currYear = now.getFullYear();
+
+            let monthIn = 0;
+            let monthOut = 0;
+            const outByProd = new Map();
+
+            data.transactions.forEach(t => {
+                const d = safeDateObj(t._ts || t.date);
+                if (!d) return;
+                if (d.getMonth() === currMonth && d.getFullYear() === currYear) {
+                    const qty = parseInt(t.qty, 10) || 0;
+                    if (t.type === 'in') {
+                        monthIn += qty;
+                    } else if (t.type === 'out') {
+                        monthOut += qty;
+                        if (t.productId) {
+                            outByProd.set(t.productId, (outByProd.get(t.productId) || 0) + qty);
+                        }
+                    }
+                }
+            });
+
+            const totalProdEl = document.getElementById('dashTotalProd');
+            const totalInEl = document.getElementById('dashTotalIn');
+            const totalOutEl = document.getElementById('dashTotalOut');
+            const totalLocEl = document.getElementById('dashTotalLoc');
+            if (totalProdEl) totalProdEl.textContent = formatNum(data.products.length);
+            if (totalInEl) totalInEl.textContent = formatNum(monthIn);
+            if (totalOutEl) totalOutEl.textContent = formatNum(monthOut);
+            if (totalLocEl) totalLocEl.textContent = formatNum(data.locations.length);
+
+            updateMultiUserStatusBadges();
+            renderTransactionChart();
+
+            // Render daftar Fast Moving Products (bulan ini)
+            const fastBody = document.getElementById('dashFastMoving');
+            if (fastBody) {
+                const sorted = Array.from(outByProd.entries())
+                    .sort((a, b) => b[1] - a[1])
+                    .slice(0, 10);
+
+                if (sorted.length === 0) {
+                    fastBody.innerHTML = '<tr><td colspan="3" class="px-5 py-8 text-center text-gray-400 italic">Belum ada barang keluar pada bulan ini.</td></tr>';
+                } else {
+                    fastBody.innerHTML = sorted.map(([pid, qty]) => {
+                        const p = productMap.get(pid);
+                        return `<tr class="border-b border-gray-100 hover:bg-gray-50 transition">
+                            <td class="font-mono text-[11px] font-semibold text-gray-600 whitespace-nowrap">${escapeHtml(p ? p.sku : '-')}</td>
+                            <td class="font-medium text-gray-800">${escapeHtml(p ? p.name : 'Produk Terhapus')}</td>
+                            <td class="text-right font-extrabold text-red-600 whitespace-nowrap">${formatNum(qty)} pcs</td>
+                        </tr>`;
+                    }).join('');
+                }
             }
         }
 
-        function refreshTransactionOptionsPreservingSelection() {
+        /**
+         * Merender grafik batang transaksi Masuk vs Keluar 7 hari terakhir.
+         */
+        function renderTransactionChart() {
+            const canvas = document.getElementById('transactionChart');
+            if (!canvas || typeof Chart === 'undefined') return;
+
+            const labels = [];
+            const dayKeys = [];
+            const inMap = new Map();
+            const outMap = new Map();
+            const now = new Date();
+
+            for (let i = 6; i >= 0; i--) {
+                const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+                const key = formatLocalDateInput(d);
+                dayKeys.push(key);
+                labels.push(d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' }));
+                inMap.set(key, 0);
+                outMap.set(key, 0);
+            }
+
+            data.transactions.forEach(t => {
+                const d = safeDateObj(t._ts || t.date);
+                if (!d) return;
+                const key = formatLocalDateInput(d);
+                if (!inMap.has(key)) return;
+                const qty = parseInt(t.qty, 10) || 0;
+                if (t.type === 'in') inMap.set(key, inMap.get(key) + qty);
+                else if (t.type === 'out') outMap.set(key, outMap.get(key) + qty);
+            });
+
+            const inData = dayKeys.map(k => inMap.get(k) || 0);
+            const outData = dayKeys.map(k => outMap.get(k) || 0);
+
+            if (chartInstance) {
+                chartInstance.destroy();
+                chartInstance = null;
+            }
+
+            try {
+                chartInstance = new Chart(canvas.getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels,
+                        datasets: [
+                            {
+                                label: 'Masuk (Inbound)',
+                                data: inData,
+                                backgroundColor: 'rgba(16, 185, 129, 0.85)',
+                                borderRadius: 6,
+                                maxBarThickness: 28
+                            },
+                            {
+                                label: 'Keluar (Outbound)',
+                                data: outData,
+                                backgroundColor: 'rgba(239, 68, 68, 0.85)',
+                                borderRadius: 6,
+                                maxBarThickness: 28
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: { precision: 0, font: { size: 11 } }
+                            },
+                            x: {
+                                grid: { display: false },
+                                ticks: { font: { size: 11 } }
+                            }
+                        }
+                    }
+                });
+            } catch (err) {
+                console.warn('Gagal merender grafik transaksi:', err);
+            }
+        }
+
+        /**
+         * Merender Dashboard khusus Staff berdasarkan izin allowedBrands dari Admin.
+         */
+        function renderStaffDashboard() {
+            const greetingEl = document.getElementById('staffDashGreeting');
+            const badgesEl = document.getElementById('staffDashBrandBadges');
+            const filterSel = document.getElementById('staffDashBrandFilter');
+            const searchTerm = (document.getElementById('staffDashSearch')?.value || '').trim().toLowerCase();
+            const tbody = document.getElementById('staffDashStockTableBody');
+
+            const allowedBrandIds = (Array.isArray(currentUser?.allowedBrands) ? currentUser.allowedBrands : [])
+                .filter(bid => brandMap.has(bid));
+
+            if (greetingEl) {
+                greetingEl.textContent = `Halo, ${currentUser?.username || 'Staff'} — Stok Fisik Tersedia`;
+            }
+
+            if (badgesEl) {
+                badgesEl.innerHTML = allowedBrandIds.length === 0
+                    ? '<span class="bg-white/20 px-3 py-1 rounded-full text-xs font-semibold">Belum ada brand diizinkan</span>'
+                    : allowedBrandIds.map(bid => {
+                        const b = brandMap.get(bid);
+                        return `<span class="bg-white/20 backdrop-blur-sm px-2.5 py-1 rounded-full text-[11px] font-semibold">${escapeHtml(b ? b.code : bid)}</span>`;
+                    }).join('');
+            }
+
+            if (filterSel) {
+                const prevVal = filterSel.value;
+                filterSel.innerHTML = '<option value="">Semua Brand Diizinkan</option>' +
+                    allowedBrandIds.map(bid => {
+                        const b = brandMap.get(bid);
+                        return `<option value="${escapeHtml(bid)}">${escapeHtml(b.code)} - ${escapeHtml(b.name)}</option>`;
+                    }).join('');
+                if (prevVal && allowedBrandIds.includes(prevVal)) filterSel.value = prevVal;
+                else filterSel.value = '';
+            }
+
+            const selectedBrandId = filterSel?.value || '';
+            const activeBrands = selectedBrandId ? [selectedBrandId] : allowedBrandIds;
+
+            // Kumpulkan baris stok fisik produk untuk setiap brand yang diizinkan
+            const baseRows = [];
+            const uniqueProdIds = new Set();
+            let sumPhysical = 0;
+            let sumPack = 0;
+
+            activeBrands.forEach(bid => {
+                const b = brandMap.get(bid);
+                if (!b) return;
+                const prodIdSet = new Set(getEffectiveBrandProductIds(bid));
+                stockIndex.brandsByProd.forEach((bSet, pid) => {
+                    if (bSet.has(bid) && productMap.has(pid)) prodIdSet.add(pid);
+                });
+
+                prodIdSet.forEach(pid => {
+                    const p = productMap.get(pid);
+                    if (!p) return;
+                    const sum = getDetailedStockSummary(pid, bid);
+                    uniqueProdIds.add(pid);
+                    sumPhysical += sum.totalPhysical;
+                    sumPack += sum.packTotal;
+                    baseRows.push({ prod: p, brand: b, sum });
+                });
+            });
+
+            document.getElementById('staffDashTotalBrands').textContent = formatNum(allowedBrandIds.length);
+            document.getElementById('staffDashTotalSku').textContent = formatNum(uniqueProdIds.size);
+            document.getElementById('staffDashTotalPhysical').textContent = formatNum(sumPhysical);
+            document.getElementById('staffDashTotalPack').textContent = formatNum(sumPack);
+
+            if (!tbody) return;
+            if (allowedBrandIds.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" class="px-5 py-10 text-center text-amber-700 bg-amber-50/40 italic">Akun Anda belum memiliki izin brand dari Administrator. Hubungi Admin untuk mengaktifkan tampilan stok fisik.</td></tr>';
+                return;
+            }
+
+            const filteredRows = baseRows
+                .filter(r => {
+                    if (!searchTerm) return true;
+                    const hay = `${r.prod.sku} ${r.prod.name} ${r.brand.code} ${r.brand.name}`.toLowerCase();
+                    return hay.includes(searchTerm);
+                })
+                .sort((a, b) => a.brand.code.localeCompare(b.brand.code, 'id') || a.prod.sku.localeCompare(b.prod.sku, 'id'));
+
+            if (filteredRows.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" class="px-5 py-8 text-center text-gray-400 italic">Tidak ada produk yang sesuai dengan filter saat ini.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = filteredRows.map(({ prod, brand, sum }) => {
+                const transitCls = sum.transitRealDiff < 0 ? 'text-red-600 font-bold' : 'text-cyan-800 font-semibold';
+                const transitTxt = sum.transitRealDiff < 0 ? `${formatNum(sum.transitRealDiff)}` : formatNum(sum.transitRealDisplay);
+                return `<tr class="border-b border-gray-100 hover:bg-gray-50 transition">
+                    <td class="font-mono text-[11px] font-semibold text-gray-600 whitespace-nowrap">${escapeHtml(prod.sku)}</td>
+                    <td class="max-w-[200px]"><p class="font-semibold text-gray-800 clamp-2" title="${escapeHtml(prod.name)}">${escapeHtml(prod.name)}</p></td>
+                    <td class="whitespace-nowrap"><span class="bg-indigo-50 text-indigo-700 border border-indigo-100 px-2 py-0.5 rounded text-[10px] font-bold">${escapeHtml(brand.code)}</span></td>
+                    <td class="text-center whitespace-nowrap font-medium text-gray-700">${formatNum(sum.rack)}</td>
+                    <td class="text-center whitespace-nowrap font-semibold text-emerald-700">${formatNum(sum.packTotal)}</td>
+                    <td class="text-center whitespace-nowrap ${transitCls}" title="Transit Kotor: ${formatNum(sum.transitGross)} | Packingan: ${formatNum(sum.packTotal)}">${transitTxt}</td>
+                    <td class="text-center whitespace-nowrap text-amber-700 font-medium">${formatNum(sum.retur)}</td>
+                    <td class="text-center whitespace-nowrap">
+                        <button type="button" data-id="${escapeHtml(prod.id)}" onclick="showProductStockDetail(this.dataset.id)" class="font-extrabold text-blue-700 hover:underline">${formatNum(sum.totalPhysical)}</button>
+                    </td>
+                </tr>`;
+            }).join('');
+        }
+
+        // =========================================================================
+        // 7. DATA MASTER PRODUK (CRUD & RINCIAN STOK)
+        // =========================================================================
+        /**
+         * Merender tabel master produk beserta ringkasan Rak, Packingan, Transit, dan Total Fisik.
+         */
+        function renderProducts() {
+            const term = (document.getElementById('searchProduct')?.value || '').trim().toLowerCase();
+            const tbody = document.getElementById('productTableBody');
+            if (!tbody) return;
+
+            const filtered = data.products.filter(p => {
+                if (!term) return true;
+                return p.sku.toLowerCase().includes(term) || p.name.toLowerCase().includes(term);
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="px-5 py-8 text-center text-gray-400 italic">Belum ada data produk yang cocok.</td></tr>';
+                return;
+            }
+
+            const isAdmin = currentUser?.role === 'admin';
+            tbody.innerHTML = filtered.map(p => {
+                const sum = getDetailedStockSummary(p.id, null);
+                const transitCls = sum.transitRealDiff < 0 ? 'text-red-600 font-bold' : 'text-cyan-800 font-semibold';
+                const transitTxt = sum.transitRealDiff < 0 ? `${formatNum(sum.transitRealDiff)}` : formatNum(sum.transitRealDisplay);
+                const adminBtns = isAdmin
+                    ? `<button type="button" data-id="${escapeHtml(p.id)}" onclick="editProduct(this.dataset.id)" class="text-blue-500 hover:text-blue-700 p-1" title="Edit Produk"><i class="fas fa-edit"></i></button>
+                       <button type="button" data-id="${escapeHtml(p.id)}" onclick="deleteProduct(this.dataset.id)" class="text-red-500 hover:text-red-700 p-1" title="Hapus Produk"><i class="fas fa-trash"></i></button>`
+                    : '';
+
+                return `<tr class="border-b border-gray-100 hover:bg-gray-50 transition">
+                    <td class="font-mono text-[11px] font-semibold text-gray-700 whitespace-nowrap">${escapeHtml(p.sku)}</td>
+                    <td class="max-w-[260px]"><p class="font-semibold text-gray-800 clamp-2" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</p></td>
+                    <td class="text-center font-medium text-gray-700 whitespace-nowrap">${formatNum(sum.rack)}</td>
+                    <td class="text-center font-semibold text-emerald-700 whitespace-nowrap" title="Single: ${formatNum(sum.packSingle)} | Bundle: ${formatNum(sum.packBundle)}">${formatNum(sum.packTotal)}</td>
+                    <td class="text-center whitespace-nowrap ${transitCls}" title="Transit Kotor: ${formatNum(sum.transitGross)} | Packingan: ${formatNum(sum.packTotal)}">${transitTxt}</td>
+                    <td class="text-center whitespace-nowrap">
+                        <button type="button" data-id="${escapeHtml(p.id)}" onclick="showProductStockDetail(this.dataset.id)" class="font-extrabold text-blue-700 bg-blue-50 hover:bg-blue-100 px-2.5 py-0.5 rounded-full transition" title="Klik untuk melihat rincian per brand &amp; lokasi">${formatNum(sum.totalPhysical)}</button>
+                    </td>
+                    <td class="text-center whitespace-nowrap">
+                        <button type="button" data-id="${escapeHtml(p.id)}" onclick="showProductStockDetail(this.dataset.id)" class="text-gray-500 hover:text-indigo-600 p-1" title="Lihat Rincian Stok"><i class="fas fa-eye"></i></button>
+                        ${adminBtns}
+                    </td>
+                </tr>`;
+            }).join('');
+        }
+
+        function editProduct(id) {
+            if (!ensureAdminAccess()) return;
+            const p = productMap.get(id);
+            if (!p) return;
+            document.getElementById('prodId').value = p.id;
+            document.getElementById('prodSku').value = p.sku;
+            document.getElementById('prodName').value = p.name;
+            document.getElementById('productModalTitle').textContent = 'Edit Produk';
+            openModal('productModal');
+        }
+
+        async function saveProduct() {
+            if (!ensureAdminAccess()) return;
+            const id = document.getElementById('prodId').value.trim();
+            const sku = document.getElementById('prodSku').value.trim();
+            const name = document.getElementById('prodName').value.trim();
+            if (!sku || !name) {
+                showToast('Kode SKU dan Nama Produk wajib diisi.', 'warning');
+                return;
+            }
+            const dup = data.products.find(p => p.sku.toLowerCase() === sku.toLowerCase() && p.id !== id);
+            if (dup) {
+                showToast(`Kode SKU "${sku}" sudah digunakan oleh produk lain.`, 'warning');
+                return;
+            }
+
+            const btn = document.getElementById('btnSaveProduct');
+            if (btn) btn.disabled = true;
+            showSyncIndicator('loading');
+            try {
+                const targetId = id || generateUniqueId('P');
+                await setDoc(getDocRef(COLLECTIONS.products, targetId), {
+                    id: targetId,
+                    sku,
+                    name
+                }, { merge: true });
+                closeModal('productModal');
+                showSyncIndicator('success');
+                showToast(id ? 'Produk berhasil diperbarui!' : 'Produk baru berhasil ditambahkan!', 'success');
+            } catch (err) {
+                console.error('Gagal menyimpan produk:', err);
+                showSyncIndicator('error');
+                showToast(`Gagal menyimpan produk: ${mapAuthErrorToIndonesian(err)}`, 'error');
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+
+        function deleteProduct(id) {
+            if (!ensureAdminAccess()) return;
+            const p = productMap.get(id);
+            if (!p) return;
+            if (hasAnyNonZeroStockForProduct(id)) {
+                showToast(`Tidak bisa menghapus produk "${p.sku}" karena masih memiliki saldo stok aktif.`, 'warning');
+                return;
+            }
+            showConfirm(`Hapus produk "${p.sku} - ${p.name}"?\nData packingan dan pendaftaran produk ini pada brand juga akan dibersihkan.`, async () => {
+                showSyncIndicator('loading');
+                try {
+                    const ops = [{ type: 'delete', ref: getDocRef(COLLECTIONS.products, id) }];
+                    packinganRecordsMap.forEach(rec => {
+                        if (rec.productId === id) {
+                            ops.push({ type: 'delete', ref: getDocRef(COLLECTIONS.packingan, rec.id) });
+                        }
+                    });
+                    if (!permissionDeniedCollections.has('stocks')) {
+                        stockCountersMap.forEach(rec => {
+                            if (rec.productId === id) {
+                                ops.push({ type: 'delete', ref: getDocRef(COLLECTIONS.stocks, rec.id) });
+                            }
+                        });
+                    }
+                    // Bersihkan referensi ID produk dari daftar assignedProducts milik brand terkait
+                    data.brands.forEach(b => {
+                        if (Array.isArray(b.assignedProducts) && b.assignedProducts.includes(id)) {
+                            ops.push({
+                                type: 'set',
+                                ref: getDocRef(COLLECTIONS.brands, b.id),
+                                data: { assignedProducts: b.assignedProducts.filter(pid => pid !== id) },
+                                options: { merge: true }
+                            });
+                        }
+                    });
+                    await commitChunkedOperations(ops);
+                    showSyncIndicator('success');
+                    showToast('Produk berhasil dihapus.', 'success');
+                } catch (err) {
+                    console.error('Gagal menghapus produk:', err);
+                    showSyncIndicator('error');
+                    showToast(`Gagal menghapus produk: ${mapAuthErrorToIndonesian(err)}`, 'error');
+                }
+            }, 'Hapus Produk', null, 'Ya, Hapus');
+        }
+
+        /**
+         * Menampilkan modal rincian stok sebuah produk per Brand dan Lokasi.
+         */
+        function showProductStockDetail(prodId) {
+            const p = productMap.get(prodId);
+            if (!p) return;
+            document.getElementById('stockDetailProdName').textContent = p.name;
+            document.getElementById('stockDetailProdSku').textContent = p.sku;
+            document.getElementById('stockDetailTotal').textContent = `${formatNum(getTotalStock(prodId, null))} pcs`;
+
+            const cont = document.getElementById('stockDetailLocations');
+            const brandKeys = getAllKnownBrandKeysForProduct(prodId);
+
+            if (brandKeys.length === 0) {
+                cont.innerHTML = '<p class="text-sm text-gray-400 italic text-center py-6">Belum ada stok atau riwayat lokasi untuk produk ini.</p>';
+                openModal('productStockDetailModal');
+                return;
+            }
+
+            const sections = [];
+            brandKeys.forEach(bid => {
+                const lMap = stockIndex.byProdBrandLoc.get(prodId)?.get(bid);
+                const sum = getDetailedStockSummary(prodId, bid);
+                const locRows = [];
+                if (lMap) {
+                    lMap.forEach((qty, locId) => {
+                        if (qty !== 0) {
+                            locRows.push(`<div class="flex justify-between items-center text-xs py-1 border-b border-gray-100 last:border-b-0">
+                                <span class="text-gray-700"><i class="fas fa-map-pin text-gray-400 mr-1.5"></i>${escapeHtml(getLocationLabel(locId))}</span>
+                                <span class="font-bold ${qty < 0 ? 'text-red-600' : 'text-gray-800'}">${formatNum(qty)} pcs</span>
+                            </div>`);
+                        }
+                    });
+                }
+                if (locRows.length === 0 && sum.packTotal === 0 && sum.totalPhysical === 0) return;
+                sections.push(`<div class="border border-gray-200 rounded-xl p-3 bg-gray-50/70 space-y-2">
+                    <div class="flex justify-between items-center gap-2">
+                        <span class="text-xs font-bold text-indigo-800"><i class="fas fa-tag mr-1"></i>${escapeHtml(getBrandLabel(bid))}</span>
+                        <span class="text-xs font-extrabold bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full">${formatNum(sum.totalPhysical)} pcs</span>
+                    </div>
+                    <div class="bg-white rounded-lg px-3 py-1.5 border border-gray-100">${locRows.join('') || '<p class="text-[11px] text-gray-400 italic py-1">Tidak ada saldo lokasi fisik</p>'}</div>
+                    ${sum.packTotal > 0 ? `<p class="text-[11px] text-emerald-700 font-semibold"><i class="fas fa-box-open mr-1"></i>Packingan: ${formatNum(sum.packTotal)} (Single: ${formatNum(sum.packSingle)}, Bundle: ${formatNum(sum.packBundle)})</p>` : ''}
+                </div>`);
+            });
+
+            cont.innerHTML = sections.length > 0
+                ? sections.join('')
+                : '<p class="text-sm text-gray-400 italic text-center py-6">Seluruh lokasi untuk produk ini bersaldo 0.</p>';
+            openModal('productStockDetailModal');
+        }
+
+        // =========================================================================
+        // 8. LOKASI GUDANG (CRUD & DETAIL LOKASI)
+        // =========================================================================
+        /**
+         * Merender kartu-kartu lokasi gudang beserta jumlah SKU dan total stok di dalamnya.
+         */
+        function renderLocations() {
+            const grid = document.getElementById('locationGrid');
+            if (!grid) return;
+
+            if (data.locations.length === 0) {
+                grid.innerHTML = '<div class="col-span-full bg-white rounded-2xl p-8 text-center text-gray-400 italic shadow-sm">Belum ada lokasi gudang.</div>';
+                return;
+            }
+
+            const isAdmin = currentUser?.role === 'admin';
+            grid.innerHTML = data.locations.map(loc => {
+                let totalQty = 0;
+                const skuSet = new Set();
+
+                stockIndex.byProdBrandLoc.forEach((bMap, pid) => {
+                    bMap.forEach(lMap => {
+                        let q = lMap.get(loc.id) || 0;
+                        if (loc.id === 'loc_transit') q += (lMap.get('loc_packingan') || 0);
+                        if (q !== 0) {
+                            totalQty += q;
+                            skuSet.add(pid);
+                        }
+                    });
+                });
+
+                const badgeHtml = loc.isSystem
+                    ? '<span class="bg-purple-100 text-purple-700 text-[10px] font-bold px-2 py-0.5 rounded-full">Sistem</span>'
+                    : '<span class="bg-blue-50 text-blue-700 text-[10px] font-bold px-2 py-0.5 rounded-full">Rak / Gudang</span>';
+
+                const actionsHtml = (isAdmin && !loc.isSystem)
+                    ? `<div class="flex items-center gap-1" onclick="event.stopPropagation()">
+                        <button type="button" data-id="${escapeHtml(loc.id)}" onclick="editLocation(this.dataset.id)" class="p-1.5 text-gray-400 hover:text-blue-600 rounded-lg hover:bg-blue-50 transition" title="Edit Lokasi"><i class="fas fa-edit text-xs"></i></button>
+                        <button type="button" data-id="${escapeHtml(loc.id)}" onclick="deleteLocation(this.dataset.id)" class="p-1.5 text-gray-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition" title="Hapus Lokasi"><i class="fas fa-trash text-xs"></i></button>
+                    </div>`
+                    : '';
+
+                return `<div data-id="${escapeHtml(loc.id)}" onclick="showLocationDetail(this.dataset.id)" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-5 hover:shadow-md hover:border-blue-200 cursor-pointer transition flex flex-col justify-between gap-3">
+                    <div>
+                        <div class="flex justify-between items-start gap-2 mb-1.5">
+                            <span class="font-mono text-xs font-bold text-gray-600 bg-gray-100 px-2 py-0.5 rounded-md">${escapeHtml(loc.code)}</span>
+                            <div class="flex items-center gap-1.5">${badgeHtml}${actionsHtml}</div>
+                        </div>
+                        <h3 class="font-bold text-gray-800 text-base">${escapeHtml(loc.name)}</h3>
+                        <p class="text-xs text-gray-500 mt-1 line-clamp-2">${escapeHtml(loc.desc || 'Tidak ada deskripsi lokasi.')}</p>
+                    </div>
+                    <div class="pt-3 border-t border-gray-100 flex justify-between items-center text-xs">
+                        <span class="text-gray-500"><i class="fas fa-boxes mr-1 text-gray-400"></i>${formatNum(skuSet.size)} SKU</span>
+                        <span class="font-extrabold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full">${formatNum(totalQty)} pcs</span>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function editLocation(id) {
+            if (!ensureAdminAccess()) return;
+            const loc = locationMap.get(id);
+            if (!loc) return;
+            if (loc.isSystem) {
+                showToast('Lokasi sistem (Transit / Retur) tidak dapat diubah.', 'warning');
+                return;
+            }
+            document.getElementById('locId').value = loc.id;
+            document.getElementById('locCode').value = loc.code;
+            document.getElementById('locName').value = loc.name;
+            document.getElementById('locDesc').value = loc.desc || '';
+            document.getElementById('locationModalTitle').textContent = 'Edit Lokasi Gudang';
+            openModal('locationModal');
+        }
+
+        async function saveLocation() {
+            if (!ensureAdminAccess()) return;
+            const id = document.getElementById('locId').value.trim();
+            const code = document.getElementById('locCode').value.trim().toUpperCase();
+            const name = document.getElementById('locName').value.trim();
+            const desc = document.getElementById('locDesc').value.trim();
+            if (!code || !name) {
+                showToast('Kode dan Nama Lokasi wajib diisi.', 'warning');
+                return;
+            }
+            if (id && locationMap.get(id)?.isSystem) {
+                showToast('Lokasi sistem (Transit / Retur) tidak dapat diubah.', 'warning');
+                return;
+            }
+            const dup = data.locations.find(l => l.code.toUpperCase() === code && l.id !== id);
+            if (dup) {
+                showToast(`Kode lokasi "${code}" sudah digunakan.`, 'warning');
+                return;
+            }
+
+            const btn = document.getElementById('btnSaveLocation');
+            if (btn) btn.disabled = true;
+            showSyncIndicator('loading');
+            try {
+                const targetId = id || generateUniqueId('L');
+                await setDoc(getDocRef(COLLECTIONS.locations, targetId), {
+                    id: targetId,
+                    code,
+                    name,
+                    desc,
+                    isSystem: false
+                }, { merge: true });
+                closeModal('locationModal');
+                showSyncIndicator('success');
+                showToast(id ? 'Lokasi berhasil diperbarui!' : 'Lokasi baru berhasil ditambahkan!', 'success');
+            } catch (err) {
+                console.error('Gagal menyimpan lokasi:', err);
+                showSyncIndicator('error');
+                showToast(`Gagal menyimpan lokasi: ${mapAuthErrorToIndonesian(err)}`, 'error');
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+
+        function deleteLocation(id) {
+            if (!ensureAdminAccess()) return;
+            const loc = locationMap.get(id);
+            if (!loc) return;
+            if (loc.isSystem) {
+                showToast('Lokasi sistem (Transit / Retur) tidak dapat dihapus.', 'warning');
+                return;
+            }
+            if (hasAnyNonZeroStockForLocation(id)) {
+                showToast(`Tidak bisa menghapus lokasi "${loc.name}" karena masih terdapat saldo stok aktif.`, 'warning');
+                return;
+            }
+            showConfirm(`Hapus lokasi "${loc.code} - ${loc.name}"? Referensi lokasi pada brand juga akan dibersihkan.`, async () => {
+                showSyncIndicator('loading');
+                try {
+                    const ops = [{ type: 'delete', ref: getDocRef(COLLECTIONS.locations, id) }];
+                    if (!permissionDeniedCollections.has('stocks')) {
+                        stockCountersMap.forEach(rec => {
+                            if (rec.locId === id) {
+                                ops.push({ type: 'delete', ref: getDocRef(COLLECTIONS.stocks, rec.id) });
+                            }
+                        });
+                    }
+                    data.brands.forEach(b => {
+                        if (Array.isArray(b.assignedLocations) && b.assignedLocations.includes(id)) {
+                            ops.push({
+                                type: 'set',
+                                ref: getDocRef(COLLECTIONS.brands, b.id),
+                                data: { assignedLocations: b.assignedLocations.filter(lid => lid !== id) },
+                                options: { merge: true }
+                            });
+                        }
+                    });
+                    await commitChunkedOperations(ops);
+                    showSyncIndicator('success');
+                    showToast('Lokasi berhasil dihapus.', 'success');
+                } catch (err) {
+                    console.error('Gagal menghapus lokasi:', err);
+                    showSyncIndicator('error');
+                    showToast(`Gagal menghapus lokasi: ${mapAuthErrorToIndonesian(err)}`, 'error');
+                }
+            }, 'Hapus Lokasi', null, 'Ya, Hapus');
+        }
+
+        /**
+         * Menampilkan pop-up rincian produk & brand yang berada pada sebuah lokasi.
+         * Pada lokasi Transit, seluruh brand terkait produk (termasuk catatan packingan > 0) ikut diperiksa.
+         */
+        function showLocationDetail(locId) {
+            const loc = locationMap.get(locId);
+            if (!loc) return;
+            document.getElementById('detailLocName').textContent = loc.name;
+            document.getElementById('detailLocCode').textContent = loc.code;
+            document.getElementById('detailLocDesc').textContent = loc.desc || 'Tidak ada deskripsi tambahan.';
+
+            const cont = document.getElementById('detailLocProducts');
+            const items = [];
+
+            data.products.forEach(p => {
+                const brandKeys = getAllKnownBrandKeysForProduct(p.id);
+                brandKeys.forEach(bid => {
+                    const rawQty = locId === 'loc_transit'
+                        ? getTransitGrossStock(p.id, bid)
+                        : getAvailableStock(p.id, locId, bid);
+                    const pack = locId === 'loc_transit'
+                        ? getPackinganBreakdown(p.id, bid)
+                        : { single: 0, bundle: 0, total: 0 };
+
+                    if (rawQty !== 0 || pack.total > 0) {
+                        items.push({ prod: p, brandId: bid, qty: rawQty, pack });
+                    }
+                });
+            });
+
+            if (items.length === 0) {
+                cont.innerHTML = '<p class="text-sm text-gray-400 italic text-center py-6">Tidak ada stok produk di lokasi ini saat ini.</p>';
+            } else {
+                items.sort((a, b) => a.prod.sku.localeCompare(b.prod.sku, 'id') || getBrandLabel(a.brandId).localeCompare(getBrandLabel(b.brandId), 'id'));
+                cont.innerHTML = items.map(it => {
+                    const packNote = (locId === 'loc_transit' && it.pack.total > 0)
+                        ? `<p class="text-[11px] text-emerald-700 font-semibold mt-1"><i class="fas fa-box-open mr-1"></i>Packingan: ${formatNum(it.pack.total)} (Single: ${formatNum(it.pack.single)}, Bundle: ${formatNum(it.pack.bundle)})</p>`
+                        : '';
+                    return `<div class="border border-gray-200 rounded-xl p-3 bg-gray-50/70 flex justify-between items-start gap-2">
+                        <div class="min-w-0">
+                            <p class="font-bold text-gray-800 text-sm">${escapeHtml(it.prod.name)}</p>
+                            <p class="text-[11px] font-mono text-gray-500">${escapeHtml(it.prod.sku)} • <span class="font-sans font-semibold text-indigo-700">${escapeHtml(getBrandLabel(it.brandId))}</span></p>
+                            ${packNote}
+                        </div>
+                        <span class="font-extrabold text-xs px-2.5 py-1 rounded-full whitespace-nowrap ${it.qty < 0 ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-800'}">${formatNum(it.qty)} pcs</span>
+                    </div>`;
+                }).join('');
+            }
+            openModal('locationDetailModal');
+        }
+
+        // =========================================================================
+        // 9. LIST BRAND, PENGATURAN PRODUK/LOKASI & INPUT CEPAT DI MODAL BRAND
+        // =========================================================================
+        /**
+         * Merender daftar kartu Brand beserta status kunci produk/lokasi dan statistik stok.
+         */
+        function renderBrands() {
+            const term = (document.getElementById('searchBrand')?.value || '').trim().toLowerCase();
+            const grid = document.getElementById('brandGrid');
+            if (!grid) return;
+
+            const filtered = data.brands.filter(b => {
+                if (!term) return true;
+                return b.code.toLowerCase().includes(term) ||
+                    b.name.toLowerCase().includes(term) ||
+                    (b.desc || '').toLowerCase().includes(term);
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '<div class="col-span-full bg-white rounded-2xl p-8 text-center text-gray-400 italic shadow-sm">Belum ada brand yang cocok.</div>';
+                return;
+            }
+
+            const isAdmin = currentUser?.role === 'admin';
+            grid.innerHTML = filtered.map(b => {
+                const isLocked = Array.isArray(b.assignedProducts) && Array.isArray(b.assignedLocations);
+                const lockBadge = isLocked
+                    ? '<span class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold px-2 py-0.5 rounded-full"><i class="fas fa-lock mr-1"></i>Terkunci</span>'
+                    : '<span class="bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold px-2 py-0.5 rounded-full"><i class="fas fa-magic mr-1"></i>Otomatis</span>';
+
+                const regProdCount = getEffectiveBrandProductIds(b.id).length;
+                const regLocCount = getEffectiveBrandLocationIds(b.id).length;
+                const totalStock = stockIndex.totalStockByBrand.get(b.id) || 0;
+                const activeSku = stockIndex.activeSkuByBrand.get(b.id) || 0;
+
+                const adminBtns = isAdmin
+                    ? `<button type="button" data-id="${escapeHtml(b.id)}" onclick="editBrand(this.dataset.id)" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-semibold transition" title="Atur Produk &amp; Lokasi">
+                            <i class="fas fa-sliders-h mr-1"></i>Atur
+                       </button>
+                       <button type="button" data-id="${escapeHtml(b.id)}" onclick="deleteBrand(this.dataset.id)" class="px-2.5 py-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 text-xs font-semibold transition" title="Hapus Brand">
+                            <i class="fas fa-trash"></i>
+                       </button>`
+                    : '';
+
+                return `<div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-5 flex flex-col justify-between gap-3.5 hover:shadow-md hover:border-indigo-200 transition">
+                    <div>
+                        <div class="flex justify-between items-start gap-2 mb-1.5">
+                            <span class="bg-indigo-600 text-white font-mono text-[11px] font-bold px-2 py-0.5 rounded-md">${escapeHtml(b.code)}</span>
+                            ${lockBadge}
+                        </div>
+                        <h3 class="font-bold text-gray-800 text-base">${escapeHtml(b.name)}</h3>
+                        <p class="text-xs text-gray-500 mt-1 line-clamp-2">${escapeHtml(b.desc || 'Tidak ada keterangan tambahan.')}</p>
+                        <div class="grid grid-cols-2 gap-2 mt-3 text-[11px]">
+                            <div class="bg-indigo-50/70 rounded-xl px-2.5 py-2 border border-indigo-100">
+                                <p class="text-indigo-600 font-medium">Produk Terdaftar</p>
+                                <p class="font-extrabold text-indigo-950 text-sm">${formatNum(regProdCount)}</p>
+                            </div>
+                            <div class="bg-cyan-50/70 rounded-xl px-2.5 py-2 border border-cyan-100">
+                                <p class="text-cyan-700 font-medium">Lokasi Terdaftar</p>
+                                <p class="font-extrabold text-cyan-950 text-sm">${formatNum(regLocCount)}</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="space-y-2.5 pt-2.5 border-t border-gray-100">
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="text-gray-500">SKU Berstok: <strong class="text-gray-800">${formatNum(activeSku)}</strong></span>
+                            <span class="font-extrabold text-blue-700">${formatNum(totalStock)} pcs</span>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button type="button" data-id="${escapeHtml(b.id)}" onclick="showBrandDetail(this.dataset.id)" class="flex-1 px-2.5 py-1.5 rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200 text-xs font-semibold transition">
+                                <i class="fas fa-eye mr-1"></i>Detail
+                            </button>
+                            <button type="button" data-id="${escapeHtml(b.id)}" onclick="goToInboundForBrand(this.dataset.id)" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-semibold transition" title="Catat Barang Masuk untuk Brand ini">
+                                <i class="fas fa-arrow-down mr-1"></i>In
+                            </button>
+                            ${adminBtns}
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function editBrand(id) {
+            if (!ensureAdminAccess()) return;
+            const b = brandMap.get(id);
+            if (!b) return;
+            document.getElementById('brandId').value = b.id;
+            document.getElementById('brandCode').value = b.code;
+            document.getElementById('brandName').value = b.name;
+            document.getElementById('brandDesc').value = b.desc || '';
+            document.getElementById('brandModalTitle').textContent = `Edit Brand: ${b.name}`;
+
+            const isLegacy = !Array.isArray(b.assignedProducts) || !Array.isArray(b.assignedLocations);
+            document.getElementById('brandLegacyNotice')?.classList.toggle('hidden', !isLegacy);
+
+            brandModalSelectedProducts = new Set(getEffectiveBrandProductIds(id));
+            brandModalSelectedLocations = new Set(getEffectiveBrandLocationIds(id));
+
+            document.getElementById('brandModalProdSearch').value = '';
+            document.getElementById('brandModalLocSearch').value = '';
+            toggleBrandQuickAddProd(false);
+            toggleBrandQuickAddLoc(false);
+            renderBrandModalProductList();
+            renderBrandModalLocationList();
+            openModal('brandModal');
+        }
+
+        function updateBrandProdCountBadge() {
+            const badge = document.getElementById('brandProdCountBadge');
+            if (!badge) return;
+            const count = Array.from(brandModalSelectedProducts).filter(pid => productMap.has(pid)).length;
+            badge.textContent = `${formatNum(count)} dipilih`;
+        }
+
+        function updateBrandLocCountBadge() {
+            const badge = document.getElementById('brandLocCountBadge');
+            if (!badge) return;
+            const count = Array.from(brandModalSelectedLocations).filter(lid => locationMap.has(lid)).length;
+            badge.textContent = `${formatNum(count)} dipilih`;
+        }
+
+        function renderBrandModalProductList() {
+            const cont = document.getElementById('brandModalProdList');
+            if (!cont) return;
+            updateBrandProdCountBadge();
+
+            const activeBrandId = document.getElementById('brandId')?.value || '';
+            const term = (document.getElementById('brandModalProdSearch')?.value || '').trim().toLowerCase();
+            const filtered = data.products.filter(p => {
+                if (!term) return true;
+                return p.sku.toLowerCase().includes(term) || p.name.toLowerCase().includes(term);
+            });
+
+            if (filtered.length === 0) {
+                cont.innerHTML = '<p class="text-[11px] text-gray-400 italic text-center py-3">Tidak ada produk yang cocok. Gunakan tombol <strong>+ Produk Baru</strong> di atas untuk mendaftarkan.</p>';
+                return;
+            }
+
+            cont.innerHTML = filtered.map(p => {
+                const checked = brandModalSelectedProducts.has(p.id) ? 'checked' : '';
+                const stockQty = activeBrandId ? getTotalStock(p.id, activeBrandId) : 0;
+                const stockBadge = stockQty > 0
+                    ? `<span class="ml-auto shrink-0 text-[10px] font-bold bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded">${formatNum(stockQty)} pcs</span>`
+                    : '';
+                return `<label class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-indigo-50 cursor-pointer text-xs">
+                    <input type="checkbox" value="${escapeHtml(p.id)}" ${checked} onchange="toggleBrandModalProduct(this.value, this.checked)" class="w-4 h-4 text-indigo-600 rounded border-gray-300 shrink-0">
+                    <span class="font-mono font-bold text-indigo-700 shrink-0">${escapeHtml(p.sku)}</span>
+                    <span class="text-gray-700 truncate">${escapeHtml(p.name)}</span>
+                    ${stockBadge}
+                </label>`;
+            }).join('');
+        }
+
+        function renderBrandModalLocationList() {
+            const cont = document.getElementById('brandModalLocList');
+            if (!cont) return;
+            updateBrandLocCountBadge();
+
+            const activeBrandId = document.getElementById('brandId')?.value || '';
+            const term = (document.getElementById('brandModalLocSearch')?.value || '').trim().toLowerCase();
+            const filtered = data.locations.filter(l => {
+                if (!term) return true;
+                return l.code.toLowerCase().includes(term) || l.name.toLowerCase().includes(term);
+            });
+
+            if (filtered.length === 0) {
+                cont.innerHTML = '<p class="text-[11px] text-gray-400 italic text-center py-3">Tidak ada lokasi yang cocok. Gunakan tombol <strong>+ Lokasi Baru</strong> di atas untuk mendaftarkan.</p>';
+                return;
+            }
+
+            cont.innerHTML = filtered.map(l => {
+                const checked = brandModalSelectedLocations.has(l.id) ? 'checked' : '';
+                const stockQty = activeBrandId ? getTotalStockForBrandInLocation(activeBrandId, l.id) : 0;
+                const sysBadge = l.isSystem
+                    ? '<span class="text-[9px] font-bold bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded shrink-0">Sistem</span>'
+                    : '';
+                const stockBadge = stockQty > 0
+                    ? `<span class="shrink-0 text-[10px] font-bold bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded">${formatNum(stockQty)} pcs</span>`
+                    : '';
+                return `<label class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-cyan-50 cursor-pointer text-xs">
+                    <input type="checkbox" value="${escapeHtml(l.id)}" ${checked} onchange="toggleBrandModalLocation(this.value, this.checked)" class="w-4 h-4 text-cyan-700 rounded border-gray-300 shrink-0">
+                    <span class="font-mono font-bold text-cyan-800 shrink-0">${escapeHtml(l.code)}</span>
+                    <span class="text-gray-700 truncate">${escapeHtml(l.name)}</span>
+                    <span class="ml-auto flex items-center gap-1 shrink-0">${sysBadge}${stockBadge}</span>
+                </label>`;
+            }).join('');
+        }
+
+        function toggleBrandModalProduct(prodId, checked) {
+            if (!prodId) return;
+            if (checked) brandModalSelectedProducts.add(prodId);
+            else brandModalSelectedProducts.delete(prodId);
+            updateBrandProdCountBadge();
+        }
+
+        function toggleBrandModalLocation(locId, checked) {
+            if (!locId) return;
+            if (checked) brandModalSelectedLocations.add(locId);
+            else brandModalSelectedLocations.delete(locId);
+            updateBrandLocCountBadge();
+        }
+
+        function toggleAllBrandModalProducts(selectAll) {
+            const term = (document.getElementById('brandModalProdSearch')?.value || '').trim().toLowerCase();
+            if (!term && !selectAll) {
+                brandModalSelectedProducts.clear();
+            } else {
+                data.products.forEach(p => {
+                    const match = !term || p.sku.toLowerCase().includes(term) || p.name.toLowerCase().includes(term);
+                    if (!match) return;
+                    if (selectAll) brandModalSelectedProducts.add(p.id);
+                    else brandModalSelectedProducts.delete(p.id);
+                });
+            }
+            renderBrandModalProductList();
+        }
+
+        function toggleAllBrandModalLocations(selectAll) {
+            const term = (document.getElementById('brandModalLocSearch')?.value || '').trim().toLowerCase();
+            if (!term && !selectAll) {
+                brandModalSelectedLocations.clear();
+            } else {
+                data.locations.forEach(l => {
+                    const match = !term || l.code.toLowerCase().includes(term) || l.name.toLowerCase().includes(term);
+                    if (!match) return;
+                    if (selectAll) brandModalSelectedLocations.add(l.id);
+                    else brandModalSelectedLocations.delete(l.id);
+                });
+            }
+            renderBrandModalLocationList();
+        }
+
+        function toggleBrandQuickAddProd(forceState = null) {
+            const wrap = document.getElementById('brandQuickAddProdWrap');
+            if (!wrap) return;
+            const shouldShow = forceState === null ? wrap.classList.contains('hidden') : Boolean(forceState);
+            wrap.classList.toggle('hidden', !shouldShow);
+            if (shouldShow) {
+                document.getElementById('brandNewProdSku')?.focus();
+            } else {
+                const skuInp = document.getElementById('brandNewProdSku');
+                const nameInp = document.getElementById('brandNewProdName');
+                if (skuInp) skuInp.value = '';
+                if (nameInp) nameInp.value = '';
+            }
+        }
+
+        function toggleBrandQuickAddLoc(forceState = null) {
+            const wrap = document.getElementById('brandQuickAddLocWrap');
+            if (!wrap) return;
+            const shouldShow = forceState === null ? wrap.classList.contains('hidden') : Boolean(forceState);
+            wrap.classList.toggle('hidden', !shouldShow);
+            if (shouldShow) {
+                document.getElementById('brandNewLocCode')?.focus();
+            } else {
+                const codeInp = document.getElementById('brandNewLocCode');
+                const nameInp = document.getElementById('brandNewLocName');
+                const descInp = document.getElementById('brandNewLocDesc');
+                if (codeInp) codeInp.value = '';
+                if (nameInp) nameInp.value = '';
+                if (descInp) descInp.value = '';
+            }
+        }
+
+        /**
+         * Menambahkan produk master baru langsung dari dalam modal List Brand dan otomatis mencentangnya.
+         */
+        async function quickAddProductInBrandModal() {
+            if (!ensureAdminAccess()) return;
+            const skuInp = document.getElementById('brandNewProdSku');
+            const nameInp = document.getElementById('brandNewProdName');
+            const sku = (skuInp?.value || '').trim();
+            const name = (nameInp?.value || '').trim();
+            if (!sku || !name) {
+                showToast('SKU dan Nama Produk baru wajib diisi.', 'warning');
+                return;
+            }
+            const dup = data.products.find(p => p.sku.toLowerCase() === sku.toLowerCase());
+            if (dup) {
+                brandModalSelectedProducts.add(dup.id);
+                renderBrandModalProductList();
+                toggleBrandQuickAddProd(false);
+                showToast(`SKU "${sku}" sudah ada di master — otomatis dicentang untuk brand ini.`, 'info');
+                return;
+            }
+
+            const btn = document.getElementById('btnBrandQuickAddProd');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Menyimpan...';
+            }
+            showSyncIndicator('loading');
+            try {
+                const newId = generateUniqueId('P');
+                await setDoc(getDocRef(COLLECTIONS.products, newId), { id: newId, sku, name });
+                if (!productMap.has(newId)) {
+                    const newProd = { id: newId, sku, name, single: 0, bundle: 0, total: 0, brandPackingan: {} };
+                    data.products.push(newProd);
+                    data.products.sort((a, b) => a.sku.localeCompare(b.sku, 'id'));
+                    productMap.set(newId, newProd);
+                }
+                brandModalSelectedProducts.add(newId);
+                toggleBrandQuickAddProd(false);
+                renderBrandModalProductList();
+                showSyncIndicator('success');
+                showToast(`Produk "${sku}" ditambahkan & dipilih. Klik Simpan Brand untuk mengunci.`, 'success');
+            } catch (err) {
+                console.error('Gagal quick-add produk:', err);
+                showSyncIndicator('error');
+                showToast(`Gagal menambah produk baru: ${mapAuthErrorToIndonesian(err)}`, 'error');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fas fa-check mr-1"></i> Tambah &amp; Pilih';
+                }
+            }
+        }
+
+        /**
+         * Menambahkan lokasi gudang baru langsung dari dalam modal List Brand dan otomatis mencentangnya.
+         */
+        async function quickAddLocationInBrandModal() {
+            if (!ensureAdminAccess()) return;
+            const codeInp = document.getElementById('brandNewLocCode');
+            const nameInp = document.getElementById('brandNewLocName');
+            const descInp = document.getElementById('brandNewLocDesc');
+            const code = (codeInp?.value || '').trim().toUpperCase();
+            const name = (nameInp?.value || '').trim();
+            const desc = (descInp?.value || '').trim();
+            if (!code || !name) {
+                showToast('Kode dan Nama Lokasi baru wajib diisi.', 'warning');
+                return;
+            }
+            const dup = data.locations.find(l => l.code.toUpperCase() === code);
+            if (dup) {
+                brandModalSelectedLocations.add(dup.id);
+                renderBrandModalLocationList();
+                toggleBrandQuickAddLoc(false);
+                showToast(`Kode lokasi "${code}" sudah ada di master — otomatis dicentang untuk brand ini.`, 'info');
+                return;
+            }
+
+            const btn = document.getElementById('btnBrandQuickAddLoc');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Menyimpan...';
+            }
+            showSyncIndicator('loading');
+            try {
+                const newId = generateUniqueId('L');
+                await setDoc(getDocRef(COLLECTIONS.locations, newId), { id: newId, code, name, desc, isSystem: false });
+                if (!locationMap.has(newId)) {
+                    const newLoc = { id: newId, code, name, desc, isSystem: false };
+                    data.locations.push(newLoc);
+                    data.locations.sort((a, b) => (b.isSystem ? 1 : 0) - (a.isSystem ? 1 : 0) || a.code.localeCompare(b.code, 'id'));
+                    locationMap.set(newId, newLoc);
+                }
+                brandModalSelectedLocations.add(newId);
+                toggleBrandQuickAddLoc(false);
+                renderBrandModalLocationList();
+                showSyncIndicator('success');
+                showToast(`Lokasi "${code}" ditambahkan & dipilih. Klik Simpan Brand untuk mengunci.`, 'success');
+            } catch (err) {
+                console.error('Gagal quick-add lokasi:', err);
+                showSyncIndicator('error');
+                showToast(`Gagal menambah lokasi baru: ${mapAuthErrorToIndonesian(err)}`, 'error');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fas fa-check mr-1"></i> Tambah &amp; Pilih';
+                }
+            }
+        }
+
+        // =========================================================================
+        // 10. TRANSAKSI ATOMIK (runTransaction) — FILTER KETAT PER BRAND & STOK
+        // =========================================================================
+        const TRX_SELECT_ENABLED_CLS = 'mt-1 block w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-sm bg-white text-gray-800 cursor-pointer focus:ring-2 focus:ring-blue-500 outline-none transition';
+        const TRX_SELECT_DISABLED_CLS = 'mt-1 block w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-100 text-gray-500 cursor-not-allowed focus:ring-2 focus:ring-blue-500 outline-none transition';
+
+        function setTrxSelectState(el, enabled) {
+            if (!el) return;
+            el.disabled = !enabled;
+            el.className = enabled ? TRX_SELECT_ENABLED_CLS : TRX_SELECT_DISABLED_CLS;
+        }
+
+        function populateTransactionBrands(preserveBrandId = '') {
             const brandSel = document.getElementById('trxBrand');
+            if (!brandSel) return;
+            brandSel.innerHTML = '<option value="">-- Pilih Brand --</option>' +
+                data.brands.map(b => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.code)} - ${escapeHtml(b.name)}</option>`).join('');
+            if (preserveBrandId && brandMap.has(preserveBrandId)) {
+                brandSel.value = preserveBrandId;
+            } else {
+                brandSel.value = '';
+            }
+        }
+
+        function populateTransactionProducts(preserveProdId = '') {
+            const brandId = document.getElementById('trxBrand')?.value || '';
             const prodSel = document.getElementById('trxProduct');
-            const fromSel = document.getElementById('trxFromLoc');
+            const hintEl = document.getElementById('trxProdHint');
+            const manageBtn = document.getElementById('trxManageBrandBtn');
+            const noticeEl = document.getElementById('trxBrandNotice');
+            if (!prodSel) return;
+
+            if (!brandId || !brandMap.has(brandId)) {
+                prodSel.innerHTML = '<option value="">-- Pilih Brand Terlebih Dahulu --</option>';
+                prodSel.value = '';
+                setTrxSelectState(prodSel, false);
+                if (hintEl) hintEl.textContent = 'Pilih Brand terlebih dahulu untuk menampilkan produk yang terdaftar.';
+                manageBtn?.classList.add('hidden');
+                if (noticeEl) {
+                    noticeEl.innerHTML = '';
+                    noticeEl.className = 'hidden';
+                }
+                return;
+            }
+
+            const b = brandMap.get(brandId);
+            const brandProds = getEffectiveBrandProducts(brandId);
+            const brandLocs = getEffectiveBrandLocations(brandId);
+            const isLegacyProd = !Array.isArray(b.assignedProducts);
+            const isLegacyLoc = !Array.isArray(b.assignedLocations);
+
+            if (currentUser?.role === 'admin') manageBtn?.classList.remove('hidden');
+
+            if (brandProds.length === 0) {
+                prodSel.innerHTML = '<option value="">-- Belum ada produk terdaftar pada brand ini --</option>';
+                prodSel.value = '';
+                setTrxSelectState(prodSel, false);
+                if (hintEl) hintEl.textContent = 'Tambahkan produk untuk brand ini melalui menu List Brand.';
+            } else {
+                prodSel.innerHTML = `<option value="">-- Pilih Produk (${formatNum(brandProds.length)} tersedia) --</option>` +
+                    brandProds.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.sku)} - ${escapeHtml(p.name)}</option>`).join('');
+                setTrxSelectState(prodSel, true);
+                if (preserveProdId && brandProds.some(p => p.id === preserveProdId)) {
+                    prodSel.value = preserveProdId;
+                } else {
+                    prodSel.value = '';
+                }
+                if (hintEl) {
+                    hintEl.textContent = isLegacyProd
+                        ? `Menampilkan ${formatNum(brandProds.length)} produk dari riwayat brand (kunci daftar di List Brand).`
+                        : `Menampilkan ${formatNum(brandProds.length)} produk yang terdaftar pada brand ${b.name}.`;
+                }
+            }
+
+            // Banner pengarah ke List Brand bila produk/lokasi belum terdaftar atau masih mode otomatis legacy
+            if (noticeEl) {
+                if (brandProds.length === 0 || brandLocs.length === 0) {
+                    const missingParts = [];
+                    if (brandProds.length === 0) missingParts.push('produk');
+                    if (brandLocs.length === 0) missingParts.push('lokasi gudang');
+                    noticeEl.className = 'bg-amber-50 border border-amber-200 text-amber-900 rounded-xl px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2';
+                    noticeEl.innerHTML = `<span><i class="fas fa-exclamation-triangle mr-1.5 text-amber-600"></i>Brand <strong>${escapeHtml(b.name)}</strong> belum memiliki daftar ${escapeHtml(missingParts.join(' & '))}. Silakan daftarkan di menu <strong>List Brand</strong>.</span>${currentUser?.role === 'admin' ? '<button type="button" onclick="openEditBrandFromTrx()" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold transition">Daftarkan Sekarang</button>' : ''}`;
+                } else if (isLegacyProd || isLegacyLoc) {
+                    noticeEl.className = 'bg-blue-50 border border-blue-200 text-blue-900 rounded-xl px-3.5 py-2 text-xs flex flex-wrap items-center justify-between gap-2';
+                    noticeEl.innerHTML = `<span><i class="fas fa-info-circle mr-1.5 text-blue-600"></i>Daftar produk/lokasi brand ini masih mengikuti riwayat lama. Atur secara permanen di menu <strong>List Brand</strong>.</span>${currentUser?.role === 'admin' ? '<button type="button" onclick="openEditBrandFromTrx()" class="px-2.5 py-1 rounded-lg bg-white border border-blue-300 text-blue-700 hover:bg-blue-100 font-semibold transition">Atur Brand</button>' : ''}`;
+                } else {
+                    noticeEl.innerHTML = '';
+                    noticeEl.className = 'hidden';
+                }
+            }
+        }
+
+        function populateTransactionDestinationForMove(preserveTo = '') {
+            const brandId = document.getElementById('trxBrand')?.value || '';
+            const prodId = document.getElementById('trxProduct')?.value || '';
+            const fromLoc = document.getElementById('trxFromLoc')?.value || '';
             const toSel = document.getElementById('trxToLoc');
+            if (!toSel) return;
 
-            const prevBrand = brandSel?.value || '';
-            const prevProd = prodSel?.value || '';
-            const prevFrom = fromSel?.value || '';
-            const prevTo = toSel?.value || '';
-
-            populateTransactionSelects();
-            if (brandSel && prevBrand && brandMap.has(prevBrand)) brandSel.value = prevBrand;
-            if (prodSel && prevProd && productMap.has(prevProd)) prodSel.value = prevProd;
-
-            handleTrxTypeChange();
-            if (fromSel && prevFrom) fromSel.value = prevFrom;
-            if (toSel && prevTo) toSel.value = prevTo;
-            updateAvailableStockInfo();
+            if (!fromLoc) {
+                toSel.innerHTML = '<option value="">-- Pilih Lokasi Asal Terlebih Dahulu --</option>';
+                toSel.value = '';
+                setTrxSelectState(toSel, false);
+                return;
+            }
+            const brandLocs = getEffectiveBrandLocations(brandId);
+            const destLocs = brandLocs.filter(l => l.id !== fromLoc);
+            if (destLocs.length === 0) {
+                toSel.innerHTML = '<option value="">-- Tambahkan lokasi tujuan lain di List Brand --</option>';
+                toSel.value = '';
+                setTrxSelectState(toSel, false);
+                return;
+            }
+            toSel.innerHTML = '<option value="">-- Pilih Lokasi Tujuan --</option>' +
+                destLocs.map(l => {
+                    const currQty = getAvailableStock(prodId, l.id, brandId);
+                    return `<option value="${escapeHtml(l.id)}">${escapeHtml(l.code)} - ${escapeHtml(l.name)} (Saat ini: ${formatNum(currQty)} pcs)</option>`;
+                }).join('');
+            setTrxSelectState(toSel, true);
+            if (preserveTo && destLocs.some(l => l.id === preserveTo)) toSel.value = preserveTo;
+            else toSel.value = '';
         }
 
-        function prepareTransactionForm() {
-            populateTransactionSelects();
-            const typeSel = document.getElementById('trxType');
-            if (typeSel && !typeSel.value) typeSel.value = 'in';
-            handleTrxTypeChange();
-            updateAvailableStockInfo();
-        }
-
-        function handleTrxTypeChange() {
+        function populateTransactionLocations(preserveFrom = '', preserveTo = '') {
             const type = document.getElementById('trxType')?.value || 'in';
+            const brandId = document.getElementById('trxBrand')?.value || '';
+            const prodId = document.getElementById('trxProduct')?.value || '';
             const divFrom = document.getElementById('divFromLoc');
             const divTo = document.getElementById('divToLoc');
             const fromSel = document.getElementById('trxFromLoc');
             const toSel = document.getElementById('trxToLoc');
             const lblFrom = document.getElementById('lblFromLoc');
 
-            const allLocOptions = data.locations
-                .map(l => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.code)} - ${escapeHtml(l.name)}</option>`)
-                .join('');
-
             if (type === 'in') {
                 divFrom.classList.add('hidden');
                 divTo.classList.remove('hidden');
                 fromSel.required = false;
                 toSel.required = true;
-                toSel.innerHTML = '<option value="">-- Pilih Lokasi Tujuan --</option>' + allLocOptions;
             } else if (type === 'out') {
                 divFrom.classList.remove('hidden');
                 divTo.classList.add('hidden');
                 fromSel.required = true;
                 toSel.required = false;
-                lblFrom.textContent = 'Dari Lokasi (Prioritas Otomatis tersedia)';
-                fromSel.innerHTML = '<option value="AUTO">Otomatis (Prioritas: Transit → Rak)</option>' + allLocOptions;
-                fromSel.value = 'AUTO';
+                lblFrom.textContent = '4. Dari Lokasi (Stok Tersedia)';
             } else {
                 divFrom.classList.remove('hidden');
                 divTo.classList.remove('hidden');
                 fromSel.required = true;
                 toSel.required = true;
-                lblFrom.textContent = 'Dari Lokasi';
-                fromSel.innerHTML = '<option value="">-- Pilih Lokasi Asal --</option>' + allLocOptions;
-                toSel.innerHTML = '<option value="">-- Pilih Lokasi Tujuan --</option>' + allLocOptions;
+                lblFrom.textContent = '4. Dari Lokasi (Stok Tersedia)';
+            }
+
+            if (!brandId || !brandMap.has(brandId)) {
+                fromSel.innerHTML = '<option value="">-- Pilih Brand Terlebih Dahulu --</option>';
+                toSel.innerHTML = '<option value="">-- Pilih Brand Terlebih Dahulu --</option>';
+                fromSel.value = '';
+                toSel.value = '';
+                setTrxSelectState(fromSel, false);
+                setTrxSelectState(toSel, false);
+                updateAvailableStockInfo();
+                return;
+            }
+
+            if (!prodId || !productMap.has(prodId)) {
+                fromSel.innerHTML = '<option value="">-- Pilih Produk Terlebih Dahulu --</option>';
+                toSel.innerHTML = '<option value="">-- Pilih Produk Terlebih Dahulu --</option>';
+                fromSel.value = '';
+                toSel.value = '';
+                setTrxSelectState(fromSel, false);
+                setTrxSelectState(toSel, false);
+                updateAvailableStockInfo();
+                return;
+            }
+
+            const brandLocs = getEffectiveBrandLocations(brandId);
+            if (brandLocs.length === 0) {
+                fromSel.innerHTML = '<option value="">-- Belum ada lokasi terdaftar --</option>';
+                toSel.innerHTML = '<option value="">-- Belum ada lokasi terdaftar --</option>';
+                fromSel.value = '';
+                toSel.value = '';
+                setTrxSelectState(fromSel, false);
+                setTrxSelectState(toSel, false);
+                updateAvailableStockInfo();
+                return;
+            }
+
+            if (type === 'in') {
+                toSel.innerHTML = '<option value="">-- Pilih Lokasi Tujuan --</option>' +
+                    brandLocs.map(l => {
+                        const currQty = getAvailableStock(prodId, l.id, brandId);
+                        return `<option value="${escapeHtml(l.id)}">${escapeHtml(l.code)} - ${escapeHtml(l.name)} (Stok: ${formatNum(currQty)} pcs)</option>`;
+                    }).join('');
+                setTrxSelectState(toSel, true);
+                if (preserveTo && brandLocs.some(l => l.id === preserveTo)) toSel.value = preserveTo;
+                else toSel.value = '';
+            } else if (type === 'out') {
+                const stockedLocs = brandLocs.filter(l => getAvailableStock(prodId, l.id, brandId) > 0);
+                const autoLocIds = getAutoEligibleLocIdsForBrand(brandId);
+                let autoAvail = 0;
+                autoLocIds.forEach(lid => {
+                    const q = getAvailableStock(prodId, lid, brandId);
+                    if (q > 0) autoAvail += q;
+                });
+
+                const opts = [];
+                if (autoAvail > 0) {
+                    opts.push(`<option value="AUTO">Otomatis (Transit → Rak) — Tersedia: ${formatNum(autoAvail)} pcs</option>`);
+                }
+                stockedLocs.forEach(l => {
+                    const q = getAvailableStock(prodId, l.id, brandId);
+                    opts.push(`<option value="${escapeHtml(l.id)}">${escapeHtml(l.code)} - ${escapeHtml(l.name)} (Stok: ${formatNum(q)} pcs)</option>`);
+                });
+
+                if (opts.length === 0) {
+                    fromSel.innerHTML = '<option value="">-- Tidak ada stok tersedia untuk produk ini --</option>';
+                    fromSel.value = '';
+                    setTrxSelectState(fromSel, false);
+                } else {
+                    fromSel.innerHTML = opts.join('');
+                    setTrxSelectState(fromSel, true);
+                    const validValues = new Set(stockedLocs.map(l => l.id));
+                    if (autoAvail > 0) validValues.add('AUTO');
+                    if (preserveFrom && validValues.has(preserveFrom)) fromSel.value = preserveFrom;
+                    else fromSel.value = autoAvail > 0 ? 'AUTO' : stockedLocs[0].id;
+                }
+            } else {
+                const stockedFromLocs = brandLocs.filter(l => getAvailableStock(prodId, l.id, brandId) > 0);
+                if (stockedFromLocs.length === 0) {
+                    fromSel.innerHTML = '<option value="">-- Tidak ada stok tersedia untuk dipindah --</option>';
+                    toSel.innerHTML = '<option value="">-- Tidak ada lokasi asal tersedia --</option>';
+                    fromSel.value = '';
+                    toSel.value = '';
+                    setTrxSelectState(fromSel, false);
+                    setTrxSelectState(toSel, false);
+                } else {
+                    fromSel.innerHTML = `<option value="">-- Pilih Lokasi Asal (${formatNum(stockedFromLocs.length)} berstok) --</option>` +
+                        stockedFromLocs.map(l => {
+                            const q = getAvailableStock(prodId, l.id, brandId);
+                            return `<option value="${escapeHtml(l.id)}">${escapeHtml(l.code)} - ${escapeHtml(l.name)} (Stok: ${formatNum(q)} pcs)</option>`;
+                        }).join('');
+                    setTrxSelectState(fromSel, true);
+                    if (preserveFrom && stockedFromLocs.some(l => l.id === preserveFrom)) fromSel.value = preserveFrom;
+                    else fromSel.value = '';
+                    populateTransactionDestinationForMove(preserveTo);
+                }
+            }
+            updateAvailableStockInfo();
+        }
+
+        function refreshTransactionOptionsPreservingSelection() {
+            const prevBrand = document.getElementById('trxBrand')?.value || '';
+            const prevProd = document.getElementById('trxProduct')?.value || '';
+            const prevFrom = document.getElementById('trxFromLoc')?.value || '';
+            const prevTo = document.getElementById('trxToLoc')?.value || '';
+
+            populateTransactionBrands(prevBrand);
+            populateTransactionProducts(prevProd);
+            populateTransactionLocations(prevFrom, prevTo);
+        }
+
+        function prepareTransactionForm() {
+            const typeSel = document.getElementById('trxType');
+            if (typeSel && !typeSel.value) typeSel.value = 'in';
+            const prevBrand = document.getElementById('trxBrand')?.value || '';
+            const prevProd = document.getElementById('trxProduct')?.value || '';
+            const prevFrom = document.getElementById('trxFromLoc')?.value || '';
+            const prevTo = document.getElementById('trxToLoc')?.value || '';
+
+            populateTransactionBrands(prevBrand);
+            populateTransactionProducts(prevProd);
+            populateTransactionLocations(prevFrom, prevTo);
+        }
+
+        function handleTrxTypeChange() {
+            populateTransactionLocations('', '');
+        }
+
+        function handleTrxBrandChange() {
+            populateTransactionProducts('');
+            populateTransactionLocations('', '');
+        }
+
+        function handleTrxProductChange() {
+            populateTransactionLocations('', '');
+        }
+
+        function handleTrxFromLocChange() {
+            const type = document.getElementById('trxType')?.value || 'in';
+            if (type === 'move') {
+                const prevTo = document.getElementById('trxToLoc')?.value || '';
+                populateTransactionDestinationForMove(prevTo);
             }
             updateAvailableStockInfo();
         }
@@ -4392,24 +5247,76 @@
             const brandId = document.getElementById('trxBrand')?.value || '';
             const prodId = document.getElementById('trxProduct')?.value || '';
             const fromLoc = document.getElementById('trxFromLoc')?.value || '';
+            const toLoc = document.getElementById('trxToLoc')?.value || '';
 
-            if (!brandId || !prodId || type === 'in') {
+            if (!brandId || !prodId) {
                 infoEl.classList.add('hidden');
                 infoEl.innerHTML = '';
+                return;
+            }
+
+            // Deteksi bila ada saldo stok di lokasi yang tidak terdaftar pada brand (agar stok tidak tersembunyi tanpa info)
+            const allowedLocSet = new Set(getEffectiveBrandLocationIds(brandId));
+            let hiddenStockQty = 0;
+            const hiddenLocLabels = [];
+            const lMap = stockIndex.byProdBrandLoc.get(prodId)?.get(brandId);
+            if (lMap) {
+                lMap.forEach((qty, lid) => {
+                    if (qty > 0 && lid !== 'loc_packingan' && !allowedLocSet.has(lid)) {
+                        hiddenStockQty += qty;
+                        hiddenLocLabels.push(`${getLocationLabel(lid)}: ${formatNum(qty)}`);
+                    }
+                });
+            }
+            const hiddenNote = (type !== 'in' && hiddenStockQty > 0)
+                ? `<p class="mt-1.5 pt-1.5 border-t border-current/15 text-[11px]"><i class="fas fa-eye-slash mr-1"></i>Info: Terdapat ${formatNum(hiddenStockQty)} pcs di lokasi yang belum terdaftar untuk brand ini (${escapeHtml(hiddenLocLabels.join(', '))}). Daftarkan lokasi tersebut di menu <strong>List Brand</strong> jika ingin dipakai.</p>`
+                : '';
+
+            if (type === 'in') {
+                if (!toLoc) {
+                    if (getEffectiveBrandLocations(brandId).length === 0) {
+                        infoEl.className = 'bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 text-xs text-amber-900';
+                        infoEl.innerHTML = '<i class="fas fa-warehouse mr-1.5 text-amber-600"></i> Belum ada lokasi yang terdaftar pada brand ini. Tambahkan di menu <strong>List Brand</strong> terlebih dahulu.';
+                    } else {
+                        infoEl.classList.add('hidden');
+                        infoEl.innerHTML = '';
+                    }
+                    return;
+                }
+                const currTo = getAvailableStock(prodId, toLoc, brandId);
+                infoEl.className = 'bg-blue-50 border border-blue-200 rounded-xl px-4 py-2.5 text-xs text-blue-900';
+                infoEl.innerHTML = `<i class="fas fa-info-circle mr-1.5 text-blue-600"></i> Stok saat ini di <strong>${escapeHtml(getLocationLabel(toLoc))}</strong>: <strong>${formatNum(currTo)} pcs</strong>`;
                 return;
             }
 
             if (type === 'out' && fromLoc === 'AUTO') {
-                const sum = getDetailedStockSummary(prodId, brandId);
-                const availOut = sum.transitGross + sum.rack;
-                infoEl.className = 'bg-blue-50 border border-blue-200 rounded-xl px-4 py-2.5 text-xs text-blue-900 flex flex-wrap justify-between items-center gap-2';
-                infoEl.innerHTML = `<span><i class="fas fa-magic mr-1.5 text-blue-600"></i> Tersedia (Transit + Rak, Retur dikecualikan): <strong>${formatNum(availOut)} pcs</strong></span><span class="text-[11px] text-blue-700">Transit: ${formatNum(sum.transitGross)} &bull; Rak: ${formatNum(sum.rack)}</span>`;
+                const autoLocIds = getAutoEligibleLocIdsForBrand(brandId);
+                let transitAvail = 0;
+                let rackAvail = 0;
+                autoLocIds.forEach(lid => {
+                    const q = getAvailableStock(prodId, lid, brandId);
+                    if (q <= 0) return;
+                    if (lid === 'loc_transit' || lid === 'loc_packingan') transitAvail += q;
+                    else rackAvail += q;
+                });
+                infoEl.className = 'bg-blue-50 border border-blue-200 rounded-xl px-4 py-2.5 text-xs text-blue-900';
+                infoEl.innerHTML = `<div class="flex flex-wrap justify-between items-center gap-2"><span><i class="fas fa-magic mr-1.5 text-blue-600"></i> Tersedia (Lokasi Terdaftar, Retur dikecualikan): <strong>${formatNum(transitAvail + rackAvail)} pcs</strong></span><span class="text-[11px] text-blue-700">Transit: ${formatNum(transitAvail)} &bull; Rak: ${formatNum(rackAvail)}</span></div>${hiddenNote}`;
                 return;
             }
 
             if (!fromLoc) {
-                infoEl.classList.add('hidden');
-                infoEl.innerHTML = '';
+                if (getEffectiveBrandLocations(brandId).filter(l => getAvailableStock(prodId, l.id, brandId) > 0).length === 0) {
+                    infoEl.className = 'bg-red-50 border border-red-200 rounded-xl px-4 py-2.5 text-xs text-red-800';
+                    infoEl.innerHTML = `<span><i class="fas fa-box-open mr-1.5"></i>Tidak ada stok tersedia di lokasi terdaftar untuk produk &amp; brand ini.</span>${hiddenNote}`;
+                } else {
+                    if (hiddenNote) {
+                        infoEl.className = 'bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 text-xs text-amber-900';
+                        infoEl.innerHTML = hiddenNote.replace('mt-1.5 pt-1.5 border-t border-current/15', '');
+                    } else {
+                        infoEl.classList.add('hidden');
+                        infoEl.innerHTML = '';
+                    }
+                }
                 return;
             }
 
@@ -4417,10 +5324,10 @@
             infoEl.className = avail > 0
                 ? 'bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2.5 text-xs text-emerald-900'
                 : 'bg-red-50 border border-red-200 rounded-xl px-4 py-2.5 text-xs text-red-800';
-            infoEl.innerHTML = `<i class="fas fa-info-circle mr-1.5"></i> Stok tersedia di <strong>${escapeHtml(getLocationLabel(fromLoc))}</strong>: <strong>${formatNum(avail)} pcs</strong>`;
+            infoEl.innerHTML = `<div><i class="fas fa-info-circle mr-1.5"></i> Stok tersedia di <strong>${escapeHtml(getLocationLabel(fromLoc))}</strong>: <strong>${formatNum(avail)} pcs</strong></div>${hiddenNote}`;
         }
 
-        async function executeAtomicTransaction({ type, prodId, brandId, qty, fromLoc, toLoc, note }) {
+        async function executeAtomicTransaction({ type, prodId, brandId, qty, fromLoc, toLoc, note, allowedAutoLocIds = null }) {
             const cleanProd = safeDocId(prodId, 'P');
             const cleanBrand = safeDocId(brandId || 'unassigned', 'BRD');
             const cleanFrom = fromLoc && fromLoc !== 'AUTO' ? safeDocId(fromLoc, 'L') : fromLoc;
@@ -4499,7 +5406,12 @@
                     });
                 } else if (type === 'out') {
                     if (cleanFrom === 'AUTO') {
-                        const orderedLocIds = ['loc_packingan', 'loc_transit', ...getRackLocations().map(l => l.id)];
+                        const orderedLocIds = Array.isArray(allowedAutoLocIds)
+                            ? allowedAutoLocIds
+                            : getAutoEligibleLocIdsForBrand(brandId);
+                        if (orderedLocIds.length === 0) {
+                            throw new Error('Tidak ada lokasi terdaftar pada brand ini untuk pengambilan otomatis.');
+                        }
                         const refs = orderedLocIds.map(lid => getStockDocRef(cleanProd, cleanBrand, lid));
                         const snaps = await Promise.all(refs.map(ref => transaction.get(ref)));
                         const stockList = orderedLocIds.map((lid, idx) => ({
@@ -4519,7 +5431,7 @@
                         }
                         if (remaining > 0) {
                             const totalAvail = qty - remaining;
-                            throw new Error(`Stok gabungan (Transit + Rak) tidak mencukupi (tersedia: ${formatNum(totalAvail)} pcs).`);
+                            throw new Error(`Stok gabungan pada lokasi terdaftar brand (Transit + Rak) tidak mencukupi (tersedia: ${formatNum(totalAvail)} pcs).`);
                         }
 
                         plan.forEach((step, idx) => {
@@ -4580,47 +5492,86 @@
         async function submitTransaction() {
             if (!ensureAuthenticatedSession() || isSubmittingTrx) return;
             if (permissionDeniedCollections.has('stocks')) {
-                showToast(`Transaksi ditolak: akses Firestore untuk "${COLLECTIONS.stocks}" masih diblokir Rules.`, 'warning');
+                showToast(`Tidak bisa mencatat transaksi: akses Firestore untuk "${COLLECTIONS.stocks}" masih ditolak Rules.`, 'warning');
                 navigate('dashboard');
                 return;
             }
             if (stockCountersMap.size === 0 && data.transactions.length > 0) {
-                showToast('Saldo stok atomik (wms_stocks) belum diinisialisasi. Minta Admin klik "Rekalkulasi Saldo Stok" terlebih dahulu.', 'warning');
-                navigate('dashboard');
+                const extraMsg = currentUser?.role === 'admin'
+                    ? 'Jalankan "Rekalkulasi Saldo Stok" di Dashboard terlebih dahulu.'
+                    : 'Hubungi Administrator untuk menjalankan "Rekalkulasi Saldo Stok" terlebih dahulu.';
+                showToast(`Saldo stok atomik (wms_stocks) belum diinisialisasi. ${extraMsg}`, 'warning');
                 return;
             }
+            const type = document.getElementById('trxType')?.value || 'in';
+            const brandId = document.getElementById('trxBrand')?.value || '';
+            const prodId = document.getElementById('trxProduct')?.value || '';
+            const fromLoc = document.getElementById('trxFromLoc')?.value || '';
+            const toLoc = document.getElementById('trxToLoc')?.value || '';
+            const qty = parseStrictPositiveInt(document.getElementById('trxQty')?.value);
+            const note = (document.getElementById('trxNote')?.value || '').trim();
 
-            const type = document.getElementById('trxType').value;
-            const brandId = document.getElementById('trxBrand').value;
-            const prodId = document.getElementById('trxProduct').value;
-            const fromLoc = document.getElementById('trxFromLoc').value;
-            const toLoc = document.getElementById('trxToLoc').value;
-            const qty = parseStrictPositiveInt(document.getElementById('trxQty').value);
-            const note = document.getElementById('trxNote').value.trim();
-
-            if (!brandId || !prodId) {
-                showToast('Brand dan Produk wajib dipilih.', 'warning');
+            if (!brandId) {
+                showToast('Pilih Brand terlebih dahulu sebelum memilih produk dan lokasi.', 'warning');
+                document.getElementById('trxBrand')?.focus();
                 return;
             }
+            if (!prodId) {
+                showToast('Produk wajib dipilih dari daftar brand tersebut.', 'warning');
+                document.getElementById('trxProduct')?.focus();
+                return;
+            }
+            const allowedProdIds = new Set(getEffectiveBrandProductIds(brandId));
+            if (!allowedProdIds.has(prodId)) {
+                showToast('Produk ini tidak terdaftar pada brand yang dipilih. Daftarkan di menu List Brand.', 'warning');
+                return;
+            }
+            const allowedLocIds = new Set(getEffectiveBrandLocationIds(brandId));
             if (qty === null) {
                 showToast('Qty harus berupa bilangan bulat positif (>= 1).', 'warning');
                 return;
             }
-            if (type === 'in' && !toLoc) {
-                showToast('Lokasi tujuan wajib dipilih untuk barang masuk.', 'warning');
-                return;
+            if (type === 'in') {
+                if (!toLoc) {
+                    showToast('Lokasi tujuan wajib dipilih untuk barang masuk.', 'warning');
+                    return;
+                }
+                if (!allowedLocIds.has(toLoc)) {
+                    showToast('Lokasi tujuan belum terdaftar pada brand ini. Tambahkan di menu List Brand.', 'warning');
+                    return;
+                }
             }
-            if (type === 'out' && !fromLoc) {
-                showToast('Lokasi asal wajib dipilih untuk barang keluar.', 'warning');
-                return;
+            if (type === 'out') {
+                if (!fromLoc) {
+                    showToast('Lokasi asal wajib dipilih untuk barang keluar.', 'warning');
+                    return;
+                }
+                if (fromLoc !== 'AUTO' && !allowedLocIds.has(fromLoc)) {
+                    showToast('Lokasi asal belum terdaftar pada brand ini.', 'warning');
+                    return;
+                }
+                if (fromLoc !== 'AUTO' && getAvailableStock(prodId, fromLoc, brandId) <= 0) {
+                    showToast('Lokasi yang dipilih tidak memiliki stok tersedia.', 'warning');
+                    return;
+                }
             }
-            if (type === 'move' && (!fromLoc || !toLoc)) {
-                showToast('Lokasi asal dan tujuan wajib dipilih untuk mutasi.', 'warning');
-                return;
-            }
-            if (type === 'move' && (fromLoc === toLoc || safeDocId(fromLoc, 'L') === safeDocId(toLoc, 'L'))) {
-                showToast('Lokasi asal dan tujuan tidak boleh sama.', 'warning');
-                return;
+            if (type === 'move') {
+                if (!fromLoc || !toLoc) {
+                    showToast('Lokasi asal dan tujuan wajib dipilih untuk mutasi.', 'warning');
+                    return;
+                }
+                if (!allowedLocIds.has(fromLoc) || !allowedLocIds.has(toLoc)) {
+                    showToast('Lokasi asal dan tujuan harus terdaftar pada brand ini.', 'warning');
+                    return;
+                }
+                if (fromLoc === toLoc || safeDocId(fromLoc, 'L') === safeDocId(toLoc, 'L')) {
+                    showToast('Lokasi asal dan tujuan tidak boleh sama.', 'warning');
+                    return;
+                }
+                if (getAvailableStock(prodId, fromLoc, brandId) <= 0) {
+                    showToast('Lokasi asal tidak memiliki stok tersedia untuk dipindah.', 'warning');
+                    return;
+                }
             }
 
             const btn = document.getElementById('btnSubmitTrx');
@@ -4632,12 +5583,15 @@
             showSyncIndicator('loading');
 
             try {
-                await executeAtomicTransaction({ type, prodId, brandId, qty, fromLoc, toLoc, note });
+                const allowedAutoLocIds = type === 'out' && fromLoc === 'AUTO'
+                    ? getAutoEligibleLocIdsForBrand(brandId)
+                    : null;
+                await executeAtomicTransaction({ type, prodId, brandId, qty, fromLoc, toLoc, note, allowedAutoLocIds });
                 document.getElementById('trxQty').value = '';
                 document.getElementById('trxNote').value = '';
                 showSyncIndicator('success');
                 showToast('Transaksi berhasil disimpan secara atomik!', 'success');
-                updateAvailableStockInfo();
+                populateTransactionLocations(fromLoc, toLoc);
             } catch (err) {
                 console.error('Gagal menyimpan transaksi:', err);
                 showSyncIndicator('error');
@@ -5269,6 +6223,8 @@
 
                 const brandRows = data.brands.map(b => ({
                     'ID': b.id, 'Kode': b.code, 'Nama Brand': b.name, 'Deskripsi': b.desc || '',
+                    'Produk Terdaftar': getEffectiveBrandProductIds(b.id).length,
+                    'Lokasi Terdaftar': getEffectiveBrandLocationIds(b.id).length,
                     'Stok Saat Ini': stockIndex.totalStockByBrand.get(b.id) || 0,
                     'Total Masuk': stockIndex.inByBrand.get(b.id) || 0,
                     'Total Keluar': stockIndex.outByBrand.get(b.id) || 0
@@ -5389,6 +6345,34 @@
                     </td>
                 </tr>`;
             }).join('');
+        }
+
+        /**
+         * Membuka modal Tambah User Baru dalam keadaan bersih (reset input, password eye, dan izin brand).
+         */
+        function openAddUserModal() {
+            if (!ensureAdminAccess()) return;
+            document.getElementById('userId').value = '';
+            document.getElementById('userUsername').value = '';
+            const emailInp = document.getElementById('userEmail');
+            const passInp = document.getElementById('userPassword');
+            emailInp.value = '';
+            emailInp.disabled = false;
+            emailInp.required = true;
+            passInp.value = '';
+            passInp.required = true;
+            resetPasswordVisibility('userPassword');
+            document.getElementById('userEmailWrap').classList.remove('hidden');
+            document.getElementById('userPasswordWrap').classList.remove('hidden');
+            document.getElementById('userActiveWrap').classList.add('hidden');
+            document.getElementById('userResetPassWrap').classList.add('hidden');
+            document.getElementById('userRole').value = 'staff';
+            document.getElementById('userActive').checked = true;
+            document.getElementById('userModalTitle').textContent = 'Tambah User Baru';
+            renderUserBrandCheckboxes([]);
+            toggleUserBrandPermissionWrap();
+            clearUserModalError();
+            openModal('userModal');
         }
 
         function editUser(id) {
@@ -5598,8 +6582,19 @@
             showLocationDetail,
             renderBrands,
             editBrand,
+            editActiveDetailBrand,
             saveBrand,
             deleteBrand,
+            renderBrandModalProductList,
+            renderBrandModalLocationList,
+            toggleBrandModalProduct,
+            toggleBrandModalLocation,
+            toggleAllBrandModalProducts,
+            toggleAllBrandModalLocations,
+            toggleBrandQuickAddProd,
+            toggleBrandQuickAddLoc,
+            quickAddProductInBrandModal,
+            quickAddLocationInBrandModal,
             showBrandDetail,
             switchBrandDetailTab,
             filterBrandModalHistory,
@@ -5607,6 +6602,10 @@
             changeBrandHistPage,
             exportBrandHistoryToExcel,
             handleTrxTypeChange,
+            handleTrxBrandChange,
+            handleTrxProductChange,
+            handleTrxFromLocChange,
+            openEditBrandFromTrx,
             updateAvailableStockInfo,
             submitTransaction,
             onPackinganBrandChange,
